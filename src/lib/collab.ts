@@ -1,9 +1,10 @@
+import { fileDTO, type FileDTO } from "./attachments";
 import { db } from "./db";
 import { parseJson } from "./json";
 import type { AuthedUser } from "./session";
 import type { StructuredBrief } from "./types";
 
-export type NoteDTO = { id: string; authorId: string; authorName: string; kind: string; body: string; url: string; createdAt: string };
+export type NoteDTO = { id: string; authorId: string; authorName: string; kind: string; body: string; url: string; file: FileDTO | null; createdAt: string };
 export type DeliverableDTO = { id: string; title: string; status: string; updatedAt: string; notes: NoteDTO[] };
 export type BoardDTO = { projectStatus: string; deliverables: DeliverableDTO[]; clientId: string; freelancerUserId: string | null };
 
@@ -29,13 +30,13 @@ export async function ensureDeliverables(projectId: string) {
 export async function loadBoard(projectId: string): Promise<BoardDTO> {
   const [project, rows] = await Promise.all([
     db.project.findUniqueOrThrow({ where: { id: projectId }, include: { hired: true } }),
-    db.deliverable.findMany({ where: { projectId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { notes: { include: { author: true }, orderBy: { createdAt: "asc" } } } }),
+    db.deliverable.findMany({ where: { projectId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], include: { notes: { include: { author: true, file: true }, orderBy: { createdAt: "asc" } } } }),
   ]);
   return {
     projectStatus: project.status, clientId: project.clientId, freelancerUserId: project.hired?.userId ?? null,
     deliverables: rows.map((d) => ({
       id: d.id, title: d.title, status: d.status, updatedAt: d.updatedAt.toISOString(),
-      notes: d.notes.map((n) => ({ id: n.id, authorId: n.authorId, authorName: n.author.name, kind: n.kind, body: n.body, url: n.url, createdAt: n.createdAt.toISOString() })),
+      notes: d.notes.map((n) => ({ id: n.id, authorId: n.authorId, authorName: n.author.name, kind: n.kind, body: n.body, url: n.url, file: n.file ? fileDTO(n.file) : null, createdAt: n.createdAt.toISOString() })),
     })),
   };
 }

@@ -107,7 +107,8 @@ Once a client hires a freelancer, `/projects/[id]` opens a shared **Workspace** 
 - **Several servers:** with `REDIS_URL` set, live events travel over Redis pub/sub and presence is kept in Redis, so people connected to different instances still see each other instantly. Without it everything stays in one process. Presence entries expire after 60 s, so a server that crashes disappears from "here now" within a minute.
 - **Chat is live too.** New messages, mini-quote replies and a "… is typing" hint arrive over the same stream, so the Chat tab no longer waits on a timer. If the stream drops the room shows "Reconnecting" and polls every 4 seconds until it is back; while connected it only does a slow 30 s check for anything missed.
 - **Sharing files.** In chat you can attach one PNG, JPG, WebP, PDF, DOCX or ZIP (up to 15 MB) per message. The bytes are checked against the real file signature, stored privately, and readable only by the project's client and hired freelancer, and only once the file has actually been sent. A file you pick but never send is removed automatically. Sent files stay with the project history and cannot be deleted from it.
-- **Limits:** there are no read receipts yet, and there is no file upload on deliverable submissions, only links.
+- **Files on submissions.** A freelancer can attach the finished work (and the client a marked-up image or document) to any submission, comment or change request, next to or instead of a link. Same rules as chat attachments: private, checked, and visible only to the two people on the project.
+- **Limits:** there are no read receipts yet.
 
 ## Seed data and sample accounts
 
@@ -115,13 +116,13 @@ Once a client hires a freelancer, `/projects/[id]` opens a shared **Workspace** 
 
 ## Environment variables
 
-See `.env.example`. Only `DATABASE_URL` is required. `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` and `STORAGE_DIR` are optional. Everything secret is read on the server only; nothing is exposed to browser code, and keys are never logged.
+See `.env.example`. Only `DATABASE_URL` is required. `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`, `STORAGE_DIR`, `REDIS_URL` and the `S3_*` settings are optional. Everything secret is read on the server only; nothing is exposed to browser code, and keys are never logged.
 
 ## Deploying
 
 1. **Database.** Create a hosted Postgres database (Supabase, Neon, Railway, RDS) and set `DATABASE_URL` to its connection string (add `?sslmode=require` if the host needs it). In production run `npx prisma migrate deploy`; it applies the migrations in `prisma/migrations`. To change the schema locally, edit `prisma/schema.prisma`, run `npx prisma migrate dev --name what_changed`, and commit the new migration folder.
 2. **Row-level security (optional second layer).** Prisma connects with a database role that bypasses RLS, so the server checks above remain the primary protection. If you also expose the database to clients directly (for example through Supabase's API), enable RLS on every table and write policies per table; none are provided here.
-3. **Files.** A serverless host has no durable disk. Swap `src/lib/storage.ts` for S3 or Supabase Storage, keeping the bucket private.
+3. **Files.** A serverless host has no durable disk, so use object storage: set `S3_BUCKET` (plus `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, and `S3_ENDPOINT` for services other than AWS) and uploads go there instead of the local folder. It works with AWS S3, Cloudflare R2, Supabase Storage (its S3 endpoint) and MinIO. Keep the bucket **private**: the app never links to it, it streams every file through `/api/files/[id]` after checking who is asking. Files saved on disk before you switched still open (the app falls back to the old folder), but copy them into the bucket when convenient. `S3_PREFIX` keeps several environments in one bucket apart; `S3_REGION` defaults to `us-east-1`.
 4. **Environment.** Set `DATABASE_URL`, `APP_URL` (your public URL), `RESEND_API_KEY` and `EMAIL_FROM` (so reset emails send), and optionally `ANTHROPIC_API_KEY`.
 5. **Build and run.** `npm run build && npm start`, or deploy to Vercel (set the variables in project settings). If you run more than one instance, set `REDIS_URL` (Upstash, Redis Cloud, Railway, ElastiCache) so live updates, presence and rate limits are shared. With one instance you can leave it empty.
 

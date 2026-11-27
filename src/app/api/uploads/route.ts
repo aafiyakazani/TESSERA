@@ -68,7 +68,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `You can keep up to ${MAX_PORTFOLIO_FILES} portfolio files. Remove one first.` }, { status: 409 });
   }
 
-  const path = await putFile(bytes, ext);
+  const path = await putFile(bytes, ext, rule.exts[ext]);
   const safeName = file.name.replace(/[^\w.\- ()]/g, "_").slice(0, 120);
   const asset = await db.fileAsset.create({ data: { ownerId: user.id, kind, name: safeName, mime: rule.exts[ext], size: bytes.length, path, ...(projectId ? { projectId } : {}) } });
 

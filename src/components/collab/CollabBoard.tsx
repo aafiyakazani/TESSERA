@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BoardDTO, DeliverableDTO } from "@/lib/collab";
 import { timeAgo } from "@/lib/format";
+import type { FileDTO } from "@/lib/attachments";
 import { Field, Spinner, TextArea } from "../forms";
+import { AttachPicker, AttachmentView } from "./Attach";
 import { useToast } from "../Providers";
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -93,7 +95,7 @@ export function CollabBoard({ projectId, myUserId, me, counterpartName, counterp
       {total === 0 ? <p className="card p-5 text-sm text-muted">Nothing to track yet. Add the first item below.</p> : (
         <ul className="space-y-3">
           {board.deliverables.map((d) => (
-            <Item key={d.id} d={d} me={me} myUserId={myUserId} readOnly={readOnly} open={open === d.id} flash={flash.has(d.id)} onToggle={() => setOpen(open === d.id ? null : d.id)} onBoard={(b) => apply(b, false)} />
+            <Item key={d.id} projectId={projectId} d={d} me={me} myUserId={myUserId} readOnly={readOnly} open={open === d.id} flash={flash.has(d.id)} onToggle={() => setOpen(open === d.id ? null : d.id)} onBoard={(b) => apply(b, false)} />
           ))}
         </ul>
       )}
@@ -102,10 +104,11 @@ export function CollabBoard({ projectId, myUserId, me, counterpartName, counterp
   );
 }
 
-function Item({ d, me, myUserId, readOnly, open, flash, onToggle, onBoard }: { d: DeliverableDTO; me: Me; myUserId: string; readOnly: boolean; open: boolean; flash: boolean; onToggle: () => void; onBoard: (b: BoardDTO) => void }) {
+function Item({ projectId, d, me, myUserId, readOnly, open, flash, onToggle, onBoard }: { projectId: string; d: DeliverableDTO; me: Me; myUserId: string; readOnly: boolean; open: boolean; flash: boolean; onToggle: () => void; onBoard: (b: BoardDTO) => void }) {
   const toast = useToast();
   const [text, setText] = useState("");
   const [link, setLink] = useState("");
+  const [file, setFile] = useState<FileDTO | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const st = STATUS[d.status] ?? STATUS.todo;
@@ -114,10 +117,10 @@ function Item({ d, me, myUserId, readOnly, open, flash, onToggle, onBoard }: { d
     setErr(null);
     setBusy(kind);
     try {
-      const r = await fetch(`/api/deliverables/${d.id}/notes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, body: text, url: link }) });
+      const r = await fetch(`/api/deliverables/${d.id}/notes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, body: text, url: link, ...(file ? { fileId: file.id } : {}) }) });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) setErr(data.issues?.[0]?.replace(/^[^:]*: /, "") ?? data.error ?? "Could not send that.");
-      else { onBoard(data.board); setText(""); setLink(""); toast(label); }
+      else { onBoard(data.board); setText(""); setLink(""); setFile(null); toast(label); }
     } catch {
       setErr("Could not reach the server. Try again.");
     }
@@ -143,6 +146,7 @@ function Item({ d, me, myUserId, readOnly, open, flash, onToggle, onBoard }: { d
                 <li key={n.id} className={`rounded-md border p-3 text-sm ${n.kind === "change_request" ? "border-risk/50 bg-risk/5" : n.kind === "approve" ? "border-accent/50 bg-accent/5" : "border-line"}`}>
                   <div className="flex flex-wrap justify-between gap-2 text-xs text-muted"><span><strong className="text-ink">{n.authorId === myUserId ? "You" : n.authorName}</strong> {KIND[n.kind]}</span><time dateTime={n.createdAt}>{timeAgo(n.createdAt)}</time></div>
                   {n.body && <p className="mt-1 whitespace-pre-wrap">{n.body}</p>}
+                  {n.file && <AttachmentView file={n.file} />}
                   {n.url && <a href={n.url} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 block break-all text-accent-strong underline underline-offset-4">{n.url.replace(/^https?:\/\//, "")}</a>}
                 </li>
               ))}
@@ -151,6 +155,7 @@ function Item({ d, me, myUserId, readOnly, open, flash, onToggle, onBoard }: { d
           {!readOnly && (
             <div className="space-y-3">
               <TextArea label={canReview ? "Feedback or comment" : canSubmit ? "What did you do or change?" : "Add a comment"} rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
+              <div><span className="label mb-1 block">{canSubmit ? "Attach the finished work (optional)" : "Attach a file (optional)"}</span><AttachPicker projectId={projectId} value={file} onChange={setFile} disabled={!!busy} compact /></div>
               {canSubmit && <Field label="Link to the work (optional)" type="url" placeholder="https://…" value={link} onChange={(e) => setLink(e.target.value)} />}
               {err && <p role="alert" className="text-sm text-risk">{err}</p>}
               <div className="flex flex-wrap gap-2">
@@ -158,7 +163,7 @@ function Item({ d, me, myUserId, readOnly, open, flash, onToggle, onBoard }: { d
                 {canSubmit && <button type="button" className={`${btn} btn-primary`} disabled={!!busy} onClick={() => send("submit", "Submitted for review.")}>{busy === "submit" ? <><Spinner /> Submitting</> : d.status === "changes_requested" ? "Submit revised work" : "Submit for review"}</button>}
                 {canReview && <button type="button" className={`${btn} btn-primary`} disabled={!!busy} onClick={() => send("approve", "Approved.")}>{busy === "approve" ? <Spinner /> : "Approve"}</button>}
                 {canReview && <button type="button" className={`${btn} btn-ghost`} disabled={!!busy} onClick={() => send("change_request", "Change request sent.")}>{busy === "change_request" ? <Spinner /> : "Request changes"}</button>}
-                <button type="button" className={`${btn} btn-ghost`} disabled={!!busy || !text.trim()} onClick={() => send("comment", "Comment sent.")}>{busy === "comment" ? <Spinner /> : "Comment"}</button>
+                <button type="button" className={`${btn} btn-ghost`} disabled={!!busy || (!text.trim() && !file)} onClick={() => send("comment", "Comment sent.")}>{busy === "comment" ? <Spinner /> : "Comment"}</button>
               </div>
             </div>
           )}
