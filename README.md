@@ -114,6 +114,33 @@ Once a client hires a freelancer, `/projects/[id]` opens a shared **Workspace** 
 
 `npm run seed` creates 13 sample freelancers, 3 sample clients and 5 sample projects in different states (one active with chat history and a flagged scope-creep message, three open, one completed with thank-yous). They are marked **Sample** in the interface and have no passwords. Re-running the seed replaces only sample rows; real users and their data are not touched (invitations real clients sent to sample freelancers are removed with them).
 
+## Turning on AI and email (and checking they work)
+
+Both are optional. Without them the app still works: AI features use rule-based logic, and email links are only shown on screen in development.
+
+**AI (Anthropic).** Create an API key at [console.anthropic.com](https://console.anthropic.com) (the account needs credit), then set `ANTHROPIC_API_KEY`. The model is set in `src/lib/ai/client.ts`. If a request fails, the feature falls back to its rule-based answer and the server logs a line starting with `[ai]` that includes the status code. The key is never logged.
+
+**Email (Resend).** Create an account at [resend.com](https://resend.com), make an API key with sending access, and verify the domain you will send from (it gives you DNS records to add). Then set:
+
+```
+RESEND_API_KEY=re_...
+EMAIL_FROM="Tessera <noreply@yourdomain.com>"
+APP_URL=https://your-site.example.com
+```
+
+Until a domain is verified, Resend only lets you send tests from its own `onboarding@resend.dev` address, and only to the email of your Resend account. If a send is refused the server logs `[mail] Resend rejected the message (status ...)` with Resend's reason.
+
+**Check it.** This runs real calls against every service you have configured and says what to fix:
+
+```bash
+npm run check:integrations                          # database, storage, Redis, AI
+npm run check:integrations -- --send-to you@example.com   # also sends one real test email
+```
+
+It never prints secrets, reports a service you have not set up as "not set up" rather than a failure, and exits with an error if something configured does not work. The AI check makes one small real request.
+
+> **Status:** the code paths for failure (bad key, unverified domain, network down, unreachable Redis or S3) are covered by tests and by running the checker with deliberately broken settings. It has **not** been run with a real Anthropic key or a verified Resend domain, so run the checker once with your own credentials before relying on either.
+
 ## Environment variables
 
 See `.env.example`. Only `DATABASE_URL` is required. `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL`, `STORAGE_DIR`, `REDIS_URL` and the `S3_*` settings are optional. Everything secret is read on the server only; nothing is exposed to browser code, and keys are never logged.

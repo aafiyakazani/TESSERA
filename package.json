@@ -9,7 +9,8 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "seed": "tsx prisma/seed.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "check:integrations": "tsx scripts/check-integrations.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
