@@ -70,6 +70,6 @@ export async function POST(req: Request, { params }: Ctx) {
   const other = access.isClient ? access.project.hired?.userId : access.project.clientId;
   const verb = { comment: "commented on", start: "started", submit: "submitted for review", change_request: "asked for changes on", approve: "approved" }[kind];
   if (other) await logActivity(other, "workspace", `${user.name} ${verb} "${item.title}".`, `/projects/${item.projectId}`);
-  hub.publish(item.projectId, { type: "board", by: user.id });
+  await hub.publish(item.projectId, { type: "board", by: user.id });
   return NextResponse.json({ board: await loadBoard(item.projectId) });
 }

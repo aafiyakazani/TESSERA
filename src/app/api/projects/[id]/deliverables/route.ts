@@ -25,6 +25,6 @@ export async function POST(req: Request, { params }: Ctx) {
   await db.deliverable.create({ data: { projectId: id, title: p.data.title, position: (last?.position ?? 0) + 1 } });
   const other = access.isClient ? access.project.hired?.userId : access.project.clientId;
   if (other) await logActivity(other, "workspace", `${auth.user.name} added "${p.data.title}" to "${access.project.title}".`, `/projects/${id}`);
-  hub.publish(id, { type: "board", by: auth.user.id });
+  await hub.publish(id, { type: "board", by: auth.user.id });
   return NextResponse.json({ board: await loadBoard(id) });
 }
