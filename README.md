@@ -1,0 +1,147 @@
+# Tessera
+
+A freelance marketplace where clients and freelancers sign up, build profiles, publish and apply to projects, and get matched on facts that can be checked. A client describes a project in plain language; Tessera turns it into a structured brief, scores freelancers on skills, experience, budget and availability, explains each match (including a "watch out" note), and watches scope and budget once work starts.
+
+The idea is a mosaic. The brief breaks into notched tiles, and freelancers are tiles that snap into place when they fit. A weak match stops short and shows a labelled gap, such as "needs SQL".
+
+## Quick start
+
+```bash
+npm install && npx prisma migrate dev && npm run seed && npm run dev
+```
+
+Open http://localhost:3000, choose **Sign up**, and create a Client or Freelancer account. `npm run seed` is optional: it adds clearly labelled **Sample** freelancers and projects so the Matches page is not empty. The app works with an empty database.
+
+Other scripts: `npm test`, `npm run lint` (type check), `npm run build`.
+
+## Accounts, authentication and permissions
+
+This project already had a database (Prisma and SQLite) but no authentication, so real auth was added to that stack rather than introducing a second backend. Supabase was not used because nothing in the project is configured for it and I cannot create a Supabase project for you. The `Deploying` section explains how to host this on Postgres, including Supabase's Postgres.
+
+- **Sign up, sign in, sign out, password reset, change password and email.** Passwords are hashed with scrypt and a per-password salt (`src/lib/auth.ts`). Rules: 8 to 128 characters with a letter and a number.
+- **Sessions are stored in the database.** The cookie holds a random 256-bit token; only its SHA-256 is stored. The cookie is `httpOnly`, `sameSite=lax`, and `secure` in production. Sessions last 30 days, work across devices, and are revoked when the password is reset or changed. An expired session redirects to sign-in.
+- **One person, up to two profiles.** You pick Client or Freelancer at sign-up, and can add the other profile any time from the account menu (**Add a client profile** / **Add a freelancer profile**). People with both get a **Client | Freelancer** switch in the header. The active profile controls the dashboard, matches, profile form and available actions. You can never match with, apply to, or hire your own other profile, and a project you own stays yours in either view (the app offers a one-click switch when an action needs the other profile).
+- **Throttling.** Sign-in, sign-up and reset requests are rate limited per instance (in memory), and sign-in errors never reveal whether an email exists.
+- **Sample accounts cannot be signed in to.** Seeded people have no password, and `@tessera.demo` addresses are reserved so no one can register one.
+- **Authorization is enforced on the server**, not by hiding buttons. `middleware.ts` keeps signed-out visitors off private pages; every page and API route then checks the session and the resource owner. Examples: only a project's owner can edit, close, delete, invite or hire; a freelancer only ever sees their own proposals; a draft brief is invisible to everyone but its owner; someone else's project or file answers 404.
+- **SQLite has no row-level security.** The equivalent checks live in the route handlers listed above. If you move to Postgres, add RLS policies as a second layer (see `Deploying`).
+
+Email verification is **not enabled**: it needs an email provider. Password-reset emails are sent through [Resend](https://resend.com) when `RESEND_API_KEY` and `EMAIL_FROM` are set. Without them, in development the reset link is shown on screen, and in production nothing is shown or sent (the server logs a warning).
+
+## Profiles, uploads and privacy
+
+- **Freelancer onboarding** (`/onboarding`, later `/profile/edit`): name, title, current position (student, recent graduate, dropout / self-taught, working professional, full-time freelancer, other), country, introduction, searchable skills with levels, years of experience, languages, education, hourly or project pricing, weekly hours, availability, start date, time zone, LinkedIn, portfolio site, previous projects, and **sidequests** (side projects, hackathons and experiments, each with an optional link). Save progress at any time; only name is needed to save, and title, introduction and one skill are required for "Save and continue". A completion meter updates as you type.
+- **Client profile:** name, company, website, industry, description, location and time zone, logo.
+- **Uploads** (`/api/uploads`): profile picture (PNG, JPG, WebP, 2 MB), resume (PDF or DOCX, 5 MB), portfolio files (PNG, JPG, WebP, PDF, 8 MB, up to 10). Type, size and the file's real signature are checked on the server. The browser shows real upload progress; a file only appears once the server has stored it. Files can be replaced or removed.
+- **Storage is private.** Files are written outside `/public` (`./storage`, or `STORAGE_DIR`) and served only through `/api/files/[id]`, which checks who is asking. **Resumes** are visible to their owner and to a client who has invited that freelancer or received their proposal. Anyone else gets a 404. Avatars and portfolio files are visible to signed-in users.
+- For production, replace the three functions in `src/lib/storage.ts` with S3 or Supabase Storage. Nothing else touches the disk.
+
+## Screens
+
+| Screen | Route |
+| --- | --- |
+| Landing | `/` (signed out) |
+| Sign in, sign up, forgot and reset password | `/login`, `/signup`, `/forgot-password`, `/reset-password` |
+| Onboarding, my profile, edit profile, account settings | `/onboarding`, `/profile`, `/profile/edit`, `/settings` |
+| Dashboard (client or freelancer, from the database) | `/dashboard` |
+| Matches (freelancers for clients, projects for freelancers) | `/matches` |
+| New brief, brief review and publish | `/brief/new`, `/brief/[id]` |
+| Mosaic match view for one brief | `/brief/[id]/matches` |
+| Freelancer profile | `/freelancers/[id]` |
+| Projects list, project page, project room, thank-yous | `/projects`, `/projects/[id]`, `/projects/[id]/thanks` |
+
+**Client flow:** write a brief, edit deliverables, skills, budget, timeline, start date and availability, save a draft or publish. Published briefs appear for freelancers. Owners can unpublish, close, reopen or delete (not while in progress), invite freelancers, shortlist them, review proposals and hire. Statuses: draft, open, in progress, completed, cancelled.
+
+**Freelancer flow:** see matched projects with a score and the reasons, filter and sort, save a project, apply with a cover note, price and timeline (optionally with the proposal coach), respond to invitations, withdraw a proposal, and work in the project room once hired.
+
+**Numbers on dashboards are calculated from stored records.** For example, "Spending this month" is the sum of budgets of the client's projects hired this month, and "Strong matches" counts freelancers whose scored fit for an open brief is a snap.
+
+**Matching** uses the deterministic scoring below on real profile and brief data. If a freelancer has no skills, rate or weekly hours, or a brief has no skills or budget, the page asks for that data instead of showing a score. Freelancers with incomplete profiles are left out of rankings.
+
+### The seven AI features
+
+All are server-side, return zod-validated JSON, retry once on invalid output, and fall back gracefully. All prompts live in `src/lib/ai/prompts.ts`; schemas in `schemas.ts`; the fallback logic in `src/lib/heuristics.ts` and `features.ts`.
+
+1. **Brief translator** `POST /api/brief`. Title, summary, deliverables, skills, budget range, timeline, tone and at most two clarifying questions. Skills are chosen from the vocabulary actually present in the freelancer data.
+2. **Fair-price meter** `POST /api/fair-price`. The low / fair / generous verdict is computed deterministically so the gauge moves instantly while you drag. The model writes the one-sentence reason.
+3. **Matching** `POST /api/match/explain`. The score is deterministic (below). The model only writes one explanation sentence and one honest "watch out" line per candidate.
+4. **Project outlook** `POST /api/outlook`. Clear, cloudy or stormy, rated from scope clarity, budget-to-hours and deadline realism. The rating is deterministic; the model writes the reason and the single most useful fix.
+5. **Scope-creep detector**, run on each client message in an active project. Flagged messages offer the freelancer a one-click "Send mini-quote" with an AI-drafted message. Price is calculated in code as hours × the freelancer's rate, not by the model.
+6. **Proposal coach** `POST /api/coach`. What is missing, what is generic, and an improved opener grounded in the freelancer's real portfolio.
+7. **Chat recap** `POST /api/projects/[id]/recap`. Agreed, changes, open.
+
+### Deterministic scoring (`src/lib/scoring.ts`)
+
+Skills overlap 50%, experience fit 15%, budget-to-rate fit 20%, availability and time zone fit 15%. It is a pure module with no network access, so the browser runs it directly: dragging the budget or timeline tile re-scores and re-ranks instantly, and only the explanations are debounced (800 ms) and fetched.
+
+A tile **snaps** only if no required skill is missing, the total is at least 65, and no other dimension has collapsed. Otherwise it **stops short**, with a gap that grows as the fit gets worse and a label taken from the biggest real gap.
+
+### Keeping explanations honest
+
+- The model is given only profile and brief data, and is told never to invent facts.
+- The server recomputes the ranking from the database; it does not trust client-supplied profile data.
+- **Grounding check:** every number in a model-written explanation must appear in the data that was sent. Otherwise that explanation is discarded and the deterministic facts are shown instead (tested in `tests/explain.test.ts`).
+
+### The Mosaic interaction
+
+- The text breaks into words that fly into five labelled tiles while the AI works, so the animation is the loading state.
+- Each tile has its own notched outline (`src/components/notch.ts`); match tiles carry a seating tab and a per-person chamfer.
+- Strong matches settle with an under-damped spring and a soft synthesized click (no audio files). Weak matches stop short and jiggle once, with the dashed empty seat and gap label showing.
+- Budget and timeline tiles are sliders: drag, or use arrow keys (Shift for bigger steps, Home and End for the extremes). They have proper `role="slider"` semantics.
+- Match tiles are focusable; Enter or Space opens the detail drawer, which traps focus and closes on Escape.
+- Sound is off by default (header toggle, remembered per browser). `prefers-reduced-motion` gives a static layout with no flight, jiggle or layout animation.
+- A "Plain list" toggle shows the same matches without any animation.
+
+## Working together: the live workspace
+
+Once a client hires a freelancer, `/projects/[id]` opens a shared **Workspace** (and a second tab for chat and the agreed scope).
+
+- The agreed deliverables become trackable items; either person can add more.
+- **Freelancer:** start an item, then submit it for review with a note on what changed and an optional link to the work (a design, a staging site, a repository).
+- **Client:** approve it, or request changes with a description of what to change. The freelancer resubmits and the loop repeats. Each item keeps its full history.
+- **Live updates:** changes appear on the other person's screen immediately, with a toast saying what happened (for example "Priya submitted ... for review"), a highlight on the item, and a "here now / offline" indicator. This uses Server-Sent Events (`/api/projects/[id]/stream`); if the connection drops the page shows "Reconnecting" and polls every 15 seconds until it returns.
+- Only the owner and the hired freelancer can read or write the workspace; anyone else gets a 404. Status changes are enforced on the server (for example only the client can approve, and only submitted work can be approved).
+- **Limits:** the live bus is in memory, so it is real-time among people connected to the same server. Several instances need a shared pub/sub (for example Redis). Chat still refreshes every 4 seconds, and there is no file upload on submissions yet, only links.
+
+## Seed data and sample accounts
+
+`npm run seed` creates 13 sample freelancers, 3 sample clients and 5 sample projects in different states (one active with chat history and a flagged scope-creep message, three open, one completed with thank-yous). They are marked **Sample** in the interface and have no passwords. Re-running the seed replaces only sample rows; real users and their data are not touched (invitations real clients sent to sample freelancers are removed with them).
+
+## Environment variables
+
+See `.env.example`. Only `DATABASE_URL` is required. `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_URL` and `STORAGE_DIR` are optional. Everything secret is read on the server only; nothing is exposed to browser code, and keys are never logged.
+
+## Deploying
+
+1. **Database.** Create a Postgres database (Supabase, Neon, Railway, RDS). In `prisma/schema.prisma` change `provider = "sqlite"` to `"postgresql"`, set `DATABASE_URL` to the connection string, delete `prisma/migrations`, run `npx prisma migrate dev --name init` once against a dev Postgres to create a fresh baseline, and commit it. In production run `npx prisma migrate deploy`.
+2. **Row-level security (optional second layer).** Prisma connects with a database role that bypasses RLS, so the server checks above remain the primary protection. If you also expose the database to clients directly (for example through Supabase's API), enable RLS on every table and write policies per table; none are provided here.
+3. **Files.** A serverless host has no durable disk. Swap `src/lib/storage.ts` for S3 or Supabase Storage, keeping the bucket private.
+4. **Environment.** Set `DATABASE_URL`, `APP_URL` (your public URL), `RESEND_API_KEY` and `EMAIL_FROM` (so reset emails send), and optionally `ANTHROPIC_API_KEY`.
+5. **Build and run.** `npm run build && npm start`, or deploy to Vercel (set the variables in project settings). The in-memory rate limiter is per instance; use a shared store (Redis) when running more than one.
+
+## Decisions and assumptions
+
+- **Invitations and applications share one table** (`Proposal`, with a `source` of `invitation` or `application`). Accepting an invitation means sending a proposal; declining sets it to declined.
+- **Skills and project skills are relational tables** (`FreelancerSkill`, `ProjectSkill`) with a proficiency level for freelancers. Other arrays (languages) are JSON strings, since SQLite has no arrays.
+- **Publishing is explicit.** The brief flow saves a private draft; nothing is visible or invitable until it is published.
+- **Pricing model.** "Project-based" freelancers also give an indicative hourly rate, because budget fit is scored against an hourly figure.
+- **Estimated hours** come from the suggested budget range (midpoint divided by $75/h). Minimum experience is inferred from brief size.
+- **The model decides scope-creep; code decides money.** Quote price is hours times the hired freelancer's rate.
+- **Chat opens when a proposal is accepted**, since scope creep is measured against an agreed brief.
+- **Fonts** (Instrument Serif and Instrument Sans) load from Google Fonts with system fallbacks. Accent is verdigris `#09786C` on warm off-white and deep ink; dark mode uses `#3FCFB8`.
+- The AI model is `claude-sonnet-5-5`. If the API rejects `temperature`, the client retries without it.
+
+## Quality checks
+
+- `npm test`: 44 tests across scoring, rule-based fallbacks, the AI client, the grounding guard, password hashing, validation, profile completion and match readiness.
+- Exercised end to end against the running app (HTTP and browser): sign-up validation, duplicate email, sample accounts refused, sign-in and sign-out, expired session, password reset (single use, revokes other sessions), profile save and reload, upload rules and file access (owner, unrelated client, anonymous), draft privacy, invite before publish refused, invite, apply, hire, milestones, edit/delete blocked on in-progress work, another client unable to read or change a project, proposal or chat.
+- Lighthouse accessibility scored 100 on the landing, sign-in, sign-up, dashboard, matches, edit-profile and settings pages (desktop, production build). It also lists one informational name-mismatch note on the account button, fixed afterwards and not re-measured.
+- No horizontal scroll at 375 px on the dashboard, matches, projects, profile, settings and new-brief pages.
+
+## Known limits
+
+- **Not verified:** the AI features against the live API (no key was available), email delivery through Resend, and the browser upload progress bar (the upload endpoint and its rules were tested over HTTP, not through the file picker).
+- **Email verification** is not implemented, and password-reset emails need a provider (see above).
+- **Production storage and rate limiting** need the swaps described under Deploying; the defaults suit one server.
+- There are no payments. Budgets and "spending" are the agreed project amounts.
+- Chat uses polling, not websockets.
