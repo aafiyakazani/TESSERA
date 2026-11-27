@@ -6,8 +6,11 @@ The idea is a mosaic. The brief breaks into notched tiles, and freelancers are t
 
 ## Quick start
 
+You need a PostgreSQL database. The quickest way is Docker (`docker compose up -d` uses the `docker-compose.yml` in this repo), or install Postgres yourself (`brew install postgresql@16` on a Mac) and create an empty database called `tessera`.
+
 ```bash
-npm install && npx prisma migrate dev && npm run seed && npm run dev
+cp .env.example .env        # then check DATABASE_URL points at your Postgres
+npm install && npx prisma migrate deploy && npm run seed && npm run dev
 ```
 
 Open http://localhost:3000, choose **Sign up**, and create a Client or Freelancer account. `npm run seed` is optional: it adds clearly labelled **Sample** freelancers and projects so the Matches page is not empty. The app works with an empty database.
@@ -16,7 +19,7 @@ Other scripts: `npm test`, `npm run lint` (type check), `npm run build`.
 
 ## Accounts, authentication and permissions
 
-This project already had a database (Prisma and SQLite) but no authentication, so real auth was added to that stack rather than introducing a second backend. Supabase was not used because nothing in the project is configured for it and I cannot create a Supabase project for you. The `Deploying` section explains how to host this on Postgres, including Supabase's Postgres.
+This project already had a database (Prisma) but no authentication, so real auth was added to that stack rather than introducing a second backend. Supabase was not used because nothing in the project is configured for it and I cannot create a Supabase project for you. The `Deploying` section explains how to host this on Postgres, including Supabase's Postgres.
 
 - **Sign up, sign in, sign out, password reset, change password and email.** Passwords are hashed with scrypt and a per-password salt (`src/lib/auth.ts`). Rules: 8 to 128 characters with a letter and a number.
 - **Sessions are stored in the database.** The cookie holds a random 256-bit token; only its SHA-256 is stored. The cookie is `httpOnly`, `sameSite=lax`, and `secure` in production. Sessions last 30 days, work across devices, and are revoked when the password is reset or changed. An expired session redirects to sign-in.
@@ -24,7 +27,7 @@ This project already had a database (Prisma and SQLite) but no authentication, s
 - **Throttling.** Sign-in, sign-up and reset requests are rate limited per instance (in memory), and sign-in errors never reveal whether an email exists.
 - **Sample accounts cannot be signed in to.** Seeded people have no password, and `@tessera.demo` addresses are reserved so no one can register one.
 - **Authorization is enforced on the server**, not by hiding buttons. `middleware.ts` keeps signed-out visitors off private pages; every page and API route then checks the session and the resource owner. Examples: only a project's owner can edit, close, delete, invite or hire; a freelancer only ever sees their own proposals; a draft brief is invisible to everyone but its owner; someone else's project or file answers 404.
-- **SQLite has no row-level security.** The equivalent checks live in the route handlers listed above. If you move to Postgres, add RLS policies as a second layer (see `Deploying`).
+- **Postgres row-level security is not used.** The equivalent checks live in the route handlers listed above. Add RLS policies as a second layer if you expose the database directly (see `Deploying`).
 
 Email verification is **not enabled**: it needs an email provider. Password-reset emails are sent through [Resend](https://resend.com) when `RESEND_API_KEY` and `EMAIL_FROM` are set. Without them, in development the reset link is shown on screen, and in production nothing is shown or sent (the server logs a warning).
 
@@ -113,7 +116,7 @@ See `.env.example`. Only `DATABASE_URL` is required. `ANTHROPIC_API_KEY`, `RESEN
 
 ## Deploying
 
-1. **Database.** Create a Postgres database (Supabase, Neon, Railway, RDS). In `prisma/schema.prisma` change `provider = "sqlite"` to `"postgresql"`, set `DATABASE_URL` to the connection string, delete `prisma/migrations`, run `npx prisma migrate dev --name init` once against a dev Postgres to create a fresh baseline, and commit it. In production run `npx prisma migrate deploy`.
+1. **Database.** Create a hosted Postgres database (Supabase, Neon, Railway, RDS) and set `DATABASE_URL` to its connection string (add `?sslmode=require` if the host needs it). In production run `npx prisma migrate deploy`; it applies the migrations in `prisma/migrations`. To change the schema locally, edit `prisma/schema.prisma`, run `npx prisma migrate dev --name what_changed`, and commit the new migration folder.
 2. **Row-level security (optional second layer).** Prisma connects with a database role that bypasses RLS, so the server checks above remain the primary protection. If you also expose the database to clients directly (for example through Supabase's API), enable RLS on every table and write policies per table; none are provided here.
 3. **Files.** A serverless host has no durable disk. Swap `src/lib/storage.ts` for S3 or Supabase Storage, keeping the bucket private.
 4. **Environment.** Set `DATABASE_URL`, `APP_URL` (your public URL), `RESEND_API_KEY` and `EMAIL_FROM` (so reset emails send), and optionally `ANTHROPIC_API_KEY`.
@@ -122,7 +125,7 @@ See `.env.example`. Only `DATABASE_URL` is required. `ANTHROPIC_API_KEY`, `RESEN
 ## Decisions and assumptions
 
 - **Invitations and applications share one table** (`Proposal`, with a `source` of `invitation` or `application`). Accepting an invitation means sending a proposal; declining sets it to declined.
-- **Skills and project skills are relational tables** (`FreelancerSkill`, `ProjectSkill`) with a proficiency level for freelancers. Other arrays (languages) are JSON strings, since SQLite has no arrays.
+- **Skills and project skills are relational tables** (`FreelancerSkill`, `ProjectSkill`) with a proficiency level for freelancers. Other arrays (languages) are JSON strings, which keeps the schema simple and portable.
 - **Publishing is explicit.** The brief flow saves a private draft; nothing is visible or invitable until it is published.
 - **Pricing model.** "Project-based" freelancers also give an indicative hourly rate, because budget fit is scored against an hourly figure.
 - **Estimated hours** come from the suggested budget range (midpoint divided by $75/h). Minimum experience is inferred from brief size.

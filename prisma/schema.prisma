@@ -3,11 +3,11 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-// Array and object fields are stored as JSON strings (SQLite has no arrays).
+// Array and object fields are stored as JSON strings (kept simple and portable).
 // Use helpers in src/lib/json.ts to read and write them.
 
 model User {
