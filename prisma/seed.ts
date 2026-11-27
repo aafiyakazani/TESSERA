@@ -184,7 +184,7 @@ async function main() {
   await db.user.deleteMany({ where: sample }); // projects, profiles, skills, proposals cascade
 
   // Clients
-  const demo = { isDemo: true, passwordHash: null }; // no password: sample accounts can never be signed in to
+  const demo = { isDemo: true, passwordHash: null, emailVerifiedAt: new Date() }; // no password: sample accounts can never be signed in to
   const maya = await db.user.create({ data: { ...demo, name: "Maya Okafor", email: "maya@tessera.demo", role: "client", hue: 172, clientProfile: { create: { company: "Clay & Co. Pottery Studio", industry: "Arts and crafts", location: "Portland, USA", timezone: "New York (UTC-5)", tzOffset: -5, description: "A neighbourhood pottery studio running classes and workshops." } } } });
   const ben = await db.user.create({ data: { ...demo, name: "Ben Whitfield", email: "ben@tessera.demo", role: "client", hue: 40, clientProfile: { create: { company: "Whitfield Coffee", industry: "Hospitality and food", location: "Austin, USA", timezone: "Chicago (UTC-6)", tzOffset: -6 } } } });
   const carla = await db.user.create({ data: { ...demo, name: "Carla Duarte", email: "carla@tessera.demo", role: "client", hue: 300, clientProfile: { create: { company: "Duarte Health Clinic", industry: "Healthcare", location: "Lisbon, Portugal", timezone: "London (UTC+0)", tzOffset: 0 } } } });

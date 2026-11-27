@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { parseBody } from "@/lib/http";
 import { apiAuth } from "@/lib/session";
+import { issueVerification } from "@/lib/verification";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export async function PATCH(req: Request) {
   const p = await parseBody(req, Body);
   if ("error" in p) return NextResponse.json({ error: "Check the details and try again." }, { status: 400 });
   const d = p.data;
-  const data: { name?: string; email?: string; passwordHash?: string } = {};
+  const data: { name?: string; email?: string; passwordHash?: string; emailVerifiedAt?: null } = {};
 
   if (d.name) data.name = d.name;
   if (d.email && d.email !== user.email) {
@@ -31,6 +32,7 @@ export async function PATCH(req: Request) {
     if (!(await verifyPassword(d.currentPassword ?? "", user.passwordHash))) return NextResponse.json({ error: "Enter your current password to change your email.", field: "currentPassword" }, { status: 403 });
     if (await db.user.findUnique({ where: { email: d.email } })) return NextResponse.json({ error: "That email is already in use.", field: "email" }, { status: 409 });
     data.email = d.email;
+    data.emailVerifiedAt = null; // the new address has not been confirmed yet
   }
   if (d.newPassword) {
     if (!(await verifyPassword(d.currentPassword ?? "", user.passwordHash))) return NextResponse.json({ error: "Your current password is not correct.", field: "currentPassword" }, { status: 403 });
@@ -40,12 +42,14 @@ export async function PATCH(req: Request) {
   }
   if (Object.keys(data).length === 0) return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
 
-  await db.user.update({ where: { id: user.id }, data });
+  const updated = await db.user.update({ where: { id: user.id }, data });
+  let devLink: string | undefined;
+  if (data.email) devLink = (await issueVerification(updated, new URL(req.url).origin).catch(() => ({ devLink: undefined }))).devLink;
   if (data.passwordHash) {
     // Keep this device signed in, end every other session.
     const keep = (await cookies()).get(SESSION_COOKIE)?.value;
     await db.session.deleteMany({ where: { userId: user.id, ...(keep ? { id: { not: sha256(keep) } } : {}) } });
   }
   await logActivity(user.id, "account", data.passwordHash ? "You changed your password." : "You updated your account details.");
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, ...(data.email ? { emailChanged: true } : {}), ...(devLink ? { devLink } : {}) });
 }

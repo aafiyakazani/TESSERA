@@ -9,7 +9,7 @@ import { notFound, parseBody } from "@/lib/http";
 import { toJson } from "@/lib/json";
 import { setProjectSkills } from "@/lib/profile";
 import { loadProject } from "@/lib/queries";
-import { apiAuth } from "@/lib/session";
+import { apiAuth, requireVerifiedEmail } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -58,6 +58,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
   let activityText: string | null = null;
   if (d.action === "publish") {
+    const unverified = requireVerifiedEmail(auth.user);
+    if (unverified) return unverified;
     if (existing.status !== "draft") return NextResponse.json({ error: "Only a draft can be published." }, { status: 409 });
     const skillCount = d.brief ? d.brief.requiredSkills.length : existing.skills.length;
     const budget = (d.budget ?? existing.budget) > 0;

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { parseBody } from "@/lib/http";
 import { SignupSchema } from "@/lib/validation";
+import { issueVerification } from "@/lib/verification";
 
 export const dynamic = "force-dynamic";
 
@@ -36,5 +37,6 @@ export async function POST(req: Request) {
   const { token, expiresAt } = await createSession(user.id, req.headers.get("user-agent") ?? "");
   (await cookies()).set(SESSION_COOKIE, token, cookieOptions(expiresAt));
   await logActivity(user.id, "account", "You created your Tessera account.");
+  await issueVerification(user, new URL(req.url).origin).catch((e) => console.error("[tessera] could not send verification email:", e));
   return NextResponse.json({ ok: true, redirect: "/onboarding" });
 }

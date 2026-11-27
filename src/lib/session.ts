@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE, userForToken } from "./auth";
 import type { Role } from "./types";
+import { blockedUntilVerified } from "./verification";
 
 export { SESSION_COOKIE };
 
@@ -28,4 +29,10 @@ export async function apiAuth(requiredRole?: Role): Promise<{ role: Role; user: 
     return { error: NextResponse.json({ error: requiredRole === "client" ? "This needs your client profile. Switch profiles from the header if you have one." : "This needs your freelancer profile. Switch profiles from the header if you have one." }, { status: 403 }) };
   }
   return { role: user.role as Role, user };
+}
+
+/** Returns a 403 response when this person must confirm their email before the action, otherwise null. */
+export function requireVerifiedEmail(user: AuthedUser): NextResponse | null {
+  if (!blockedUntilVerified(user)) return null;
+  return NextResponse.json({ error: `Confirm your email first. We sent a link to ${user.email}; you can send another from Account Settings.`, code: "email_unverified" }, { status: 403 });
 }

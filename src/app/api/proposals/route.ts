@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { notFound, parseBody } from "@/lib/http";
-import { apiAuth } from "@/lib/session";
+import { apiAuth, requireVerifiedEmail } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +19,8 @@ export async function POST(req: Request) {
   const auth = await apiAuth();
   if ("error" in auth) return auth.error;
   const { role, user } = auth;
+  const unverified = requireVerifiedEmail(user); // applying and inviting both need a confirmed email
+  if (unverified) return unverified;
   const p = await parseBody(req, Body);
   if ("error" in p) return p.error;
   const d = p.data;

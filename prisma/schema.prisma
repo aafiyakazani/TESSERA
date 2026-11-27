@@ -11,27 +11,30 @@ datasource db {
 // Use helpers in src/lib/json.ts to read and write them.
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  role         String // the ACTIVE view: client | freelancer
-  roles        String   @default("") // every profile this person has, comma separated; empty means just `role`
-  hue          Int      @default(170)
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  role            String // the ACTIVE view: client | freelancer
+  roles           String    @default("") // every profile this person has, comma separated; empty means just `role`
+  hue             Int       @default(170)
   // null for seeded sample accounts: they have no password, so nobody can sign in as them.
-  passwordHash String?
-  isDemo       Boolean  @default(false)
-  avatarFileId String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @default(now()) @updatedAt
+  passwordHash    String?
+  isDemo          Boolean   @default(false)
+  // Set when the person clicks the link we email them. Null means the address is not confirmed yet.
+  emailVerifiedAt DateTime?
+  avatarFileId    String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
 
   profile          FreelancerProfile?
   clientProfile    ClientProfile?
-  projects         Project[]          @relation("ClientProjects")
+  projects         Project[]           @relation("ClientProjects")
   messages         Message[]
-  thanksSent       ThankYou[]         @relation("ThanksFrom")
-  thanksReceived   ThankYou[]         @relation("ThanksTo")
+  thanksSent       ThankYou[]          @relation("ThanksFrom")
+  thanksReceived   ThankYou[]          @relation("ThanksTo")
   sessions         Session[]
   resets           PasswordReset[]
+  verifications    EmailVerification[]
   files            FileAsset[]
   activity         Activity[]
   deliverableNotes DeliverableNote[]
@@ -47,6 +50,20 @@ model Session {
   expiresAt DateTime
   createdAt DateTime @default(now())
   userAgent String   @default("")
+
+  @@index([userId])
+}
+
+// Single-use link sent to confirm an email address. Only a SHA-256 of the token is stored.
+model EmailVerification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String // the address the link was sent to; stale if the user has since changed their email
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId])
 }
