@@ -167,10 +167,22 @@ See `.env.example`. Only `DATABASE_URL` is required. `ANTHROPIC_API_KEY`, `RESEN
 
 ## Quality checks
 
-- `npm test`: 44 tests across scoring, rule-based fallbacks, the AI client, the grounding guard, password hashing, validation, profile completion and match readiness.
-- Exercised end to end against the running app (HTTP and browser): sign-up validation, duplicate email, sample accounts refused, sign-in and sign-out, expired session, password reset (single use, revokes other sessions), profile save and reload, upload rules and file access (owner, unrelated client, anonymous), draft privacy, invite before publish refused, invite, apply, hire, milestones, edit/delete blocked on in-progress work, another client unable to read or change a project, proposal or chat.
-- Lighthouse accessibility scored 100 on the landing, sign-in, sign-up, dashboard, matches, edit-profile and settings pages (desktop, production build). It also lists one informational name-mismatch note on the account button, fixed afterwards and not re-measured.
-- No horizontal scroll at 375 px on the dashboard, matches, projects, profile, settings and new-brief pages.
+```bash
+npm run lint            # type-check
+npm test                # unit tests (scoring, validation, auth, rate limits, storage, mail, verification)
+npm run build           # production build
+npm run test:e2e        # end-to-end tests in a real browser (see below)
+npm run check:integrations   # real calls to the services you have configured
+```
+
+**End-to-end tests** (`e2e/`, Playwright) drive the real app through the browser: sign up and sign in, password reset, email confirmation, a freelancer's profile, matches and application, a client's brief and publishing, hiring, the live workspace between two people (start, submit with a file, request changes, approve, chat and typing), the Client | Freelancer switch, and that a stranger cannot see a project. They run against a **separate** database and delete accounts in it, so point them at a throwaway one:
+
+```bash
+createdb tessera_test
+E2E_DATABASE_URL=postgresql://localhost:5432/tessera_test npm run test:e2e
+```
+
+Locally they use your installed Google Chrome; CI installs Chromium. AI and email run in their offline modes so the tests are deterministic and free. GitHub Actions (`.github/workflows/ci.yml`) runs the type-check, unit tests (with Redis), build and the end-to-end suite on every push and pull request.
 
 ## Known limits
 

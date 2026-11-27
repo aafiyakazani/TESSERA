@@ -16,3 +16,7 @@ next-env.d.ts
 
 # throwaway local test scripts
 tmp-*.mjs
+
+# test output
+/test-results
+/playwright-report

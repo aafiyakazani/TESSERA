@@ -10,7 +10,8 @@
     "test": "vitest run",
     "seed": "tsx prisma/seed.ts",
     "postinstall": "prisma generate",
-    "check:integrations": "tsx scripts/check-integrations.ts"
+    "check:integrations": "tsx scripts/check-integrations.ts",
+    "test:e2e": "playwright test"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -27,6 +28,7 @@
     "zod": "^3.24.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
