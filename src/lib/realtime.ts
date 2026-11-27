@@ -14,6 +14,7 @@ import { redis, redisSubscriber } from "./redis";
 export type LiveEvent =
   | { type: "board"; by: string }
   | { type: "chat"; by: string }
+  | { type: "typing"; by: string }
   | { type: "presence"; online: string[] };
 
 export interface Bus {

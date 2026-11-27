@@ -108,5 +108,6 @@ export type MessageDTO = {
   flags: string[];
   scope?: ScopeAnalysis;
   quote?: { price: number; days: number; message: string; status: "sent" | "accepted" | "declined" };
+  attachment?: { id: string; name: string; size: number; mime: string };
   createdAt: string;
 };

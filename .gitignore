@@ -13,3 +13,6 @@ next-env.d.ts
 # scratch databases
 *.db
 *.db-journal
+
+# throwaway local test scripts
+tmp-*.mjs

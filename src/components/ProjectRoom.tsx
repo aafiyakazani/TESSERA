@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { money, timeAgo } from "@/lib/format";
+import type { FileDTO } from "@/lib/attachments";
 import type { MessageDTO, ProjectDTO, Role } from "@/lib/types";
+import { AttachPicker, AttachmentView } from "./collab/Attach";
 import { OutlookIcon } from "./OutlookIcon";
 
 type Outlook = { rating: "clear" | "cloudy" | "stormy"; reason: string; fix: string; source: "ai" | "fallback"; signals: { scopeClarity: number; hourlyImplied: number; hoursPerWeek: number } };
@@ -28,6 +30,11 @@ export function ProjectRoom({
   const [recapLoading, setRecapLoading] = useState(false);
   const [busyQuote, setBusyQuote] = useState<string | null>(null);
   const [confirmDone, setConfirmDone] = useState(false);
+  const [attach, setAttach] = useState<FileDTO | null>(null);
+  const [live, setLive] = useState<boolean | null>(null); // null until the stream first opens
+  const [typing, setTyping] = useState(false);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTypingSent = useRef(0);
   const listRef = useRef<HTMLOListElement>(null);
   const lastRecapKey = useRef("");
   const done = project.status === "completed";
@@ -37,14 +44,40 @@ export function ProjectRoom({
     if (r.ok) { const d = await r.json(); setMessages((prev) => (sig(prev) === sig(d.messages) ? prev : d.messages)); }
   }, [project.id]);
 
-  // Simple polling. Paused while the tab is hidden.
+  // Live: new messages and "typing" arrive over the project's event stream. If the stream drops we
+  // fall back to polling every 4 s; while it is up a slow 30 s poll just catches anything missed.
   useEffect(() => {
     if (done) return;
-    const t = setInterval(() => { if (!document.hidden) refetch(); }, 4000);
-    return () => clearInterval(t);
-  }, [done, refetch]);
+    const es = new EventSource(`/api/projects/${project.id}/stream`);
+    es.onopen = () => { setLive(true); refetch(); };
+    es.onerror = () => setLive(false);
+    es.onmessage = (e) => {
+      let ev: { type: string; by?: string };
+      try { ev = JSON.parse(e.data); } catch { return; }
+      if (ev.type === "chat") refetch();
+      if (ev.type === "typing" && ev.by !== myUserId) {
+        setTyping(true);
+        if (typingTimer.current) clearTimeout(typingTimer.current);
+        typingTimer.current = setTimeout(() => setTyping(false), 4000);
+      }
+    };
+    return () => { es.close(); setLive(null); if (typingTimer.current) clearTimeout(typingTimer.current); };
+  }, [done, project.id, myUserId, refetch]);
 
-  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }); }, [messages.length]);
+  useEffect(() => {
+    if (done) return;
+    const t = setInterval(() => { if (!document.hidden) refetch(); }, live === true ? 30_000 : 4000);
+    return () => clearInterval(t);
+  }, [done, live, refetch]);
+
+  function noteTyping() {
+    const now = Date.now();
+    if (now - lastTypingSent.current < 2500) return;
+    lastTypingSent.current = now;
+    fetch(`/api/projects/${project.id}/typing`, { method: "POST" }).catch(() => {});
+  }
+
+  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }); setTyping(false); }, [messages.length]);
 
   useEffect(() => {
     let live = true;
@@ -71,12 +104,12 @@ export function ProjectRoom({
 
   async function send() {
     const body = draft.trim();
-    if (!body || sending) return;
+    if ((!body && !attach) || sending) return;
     setSending(true); setError(null);
-    const r = await fetch(`/api/projects/${project.id}/messages`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) });
+    const r = await fetch(`/api/projects/${project.id}/messages`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body, ...(attach ? { fileId: attach.id } : {}) }) });
     const d = await r.json();
     if (!r.ok) setError(d.error ?? "Message not sent");
-    else { setDraft(""); setMessages((m) => [...m, d.message]); }
+    else { setDraft(""); setAttach(null); setMessages((m) => (m.some((x) => x.id === d.message.id) ? m : [...m, d.message])); }
     setSending(false);
   }
 
@@ -107,7 +140,7 @@ export function ProjectRoom({
     <div>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="label">Project room · {done ? "Completed" : "In progress"}</p>
+          <p className="label">Project room · {done ? "Completed" : "In progress"}{!done && <span className={`ml-2 normal-case tracking-normal ${live ? "text-accent-strong" : "text-muted"}`}>· {live ? "Live" : live === null ? "Connecting" : "Reconnecting"}</span>}</p>
           <h1 className="mt-1 text-4xl sm:text-5xl">{project.title}</h1>
           <p className="mt-1 text-sm text-muted">{role === "client" ? "Freelancer" : "Client"}: {counterpart?.name} · {money(project.budget)} · {project.deadlineDays} days</p>
         </div>
@@ -146,8 +179,9 @@ export function ProjectRoom({
                         )}
                       </div>
                     ) : (
-                      <div className={`whitespace-pre-wrap rounded-lg px-4 py-2.5 text-sm ${mine ? "bg-ink text-bg" : "border border-line bg-sunken"}`}>{m.body}</div>
+                      m.body ? <div className={`whitespace-pre-wrap rounded-lg px-4 py-2.5 text-sm ${mine ? "bg-ink text-bg" : "border border-line bg-sunken"}`}>{m.body}</div> : null
                     )}
+                    {m.attachment && <div className={mine ? "flex justify-end" : ""}><AttachmentView file={m.attachment} /></div>}
                     {flag && (
                       <div className="mt-2 rounded-md border border-dashed border-warn/70 bg-warn/5 p-3 text-sm" role="note">
                         <div className="text-xs font-semibold uppercase tracking-wide text-warn">Outside the agreed scope</div>
@@ -170,13 +204,15 @@ export function ProjectRoom({
               );
             })}
           </ol>
+          <p className="h-5 px-5 text-xs text-muted" aria-live="polite">{typing ? `${counterpart?.name ?? "They"} is typing…` : ""}</p>
           <div className="border-t border-line p-3 sm:p-4">
             {error && <p role="alert" className="mb-2 text-sm text-risk">{error}</p>}
             {done ? <p className="text-sm text-muted">This project is complete. The room is read-only.</p> : (
-              <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex gap-2">
+              <form onSubmit={(e) => { e.preventDefault(); send(); }} className="flex flex-wrap gap-2">
+                <div className="basis-full"><AttachPicker projectId={project.id} value={attach} onChange={setAttach} disabled={sending} compact /></div>
                 <label htmlFor="msg" className="sr-only">Message</label>
-                <textarea id="msg" rows={2} value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } }} placeholder="Write a message" className="field flex-1 resize-none" />
-                <button className="btn btn-primary self-end" disabled={sending || !draft.trim()}>{sending ? (role === "client" ? "Checking" : "Sending") : "Send"}</button>
+                <textarea id="msg" rows={2} value={draft} maxLength={2000} onChange={(e) => { setDraft(e.target.value); if (e.target.value) noteTyping(); }} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } }} placeholder="Write a message" className="field flex-1 resize-none" />
+                <button className="btn btn-primary self-end" disabled={sending || (!draft.trim() && !attach)}>{sending ? (role === "client" ? "Checking" : "Sending") : "Send"}</button>
               </form>
             )}
             {!done && role === "client" && <p className="mt-2 text-xs text-muted">Messages are compared with the agreed brief so extra work can be quoted separately.</p>}

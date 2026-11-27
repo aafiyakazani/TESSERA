@@ -105,7 +105,9 @@ Once a client hires a freelancer, `/projects/[id]` opens a shared **Workspace** 
 - **Live updates:** changes appear on the other person's screen immediately, with a toast saying what happened (for example "Priya submitted ... for review"), a highlight on the item, and a "here now / offline" indicator. This uses Server-Sent Events (`/api/projects/[id]/stream`); if the connection drops the page shows "Reconnecting" and polls every 15 seconds until it returns.
 - Only the owner and the hired freelancer can read or write the workspace; anyone else gets a 404. Status changes are enforced on the server (for example only the client can approve, and only submitted work can be approved).
 - **Several servers:** with `REDIS_URL` set, live events travel over Redis pub/sub and presence is kept in Redis, so people connected to different instances still see each other instantly. Without it everything stays in one process. Presence entries expire after 60 s, so a server that crashes disappears from "here now" within a minute.
-- **Limits:** chat still refreshes every 4 seconds, and there is no file upload on submissions yet, only links.
+- **Chat is live too.** New messages, mini-quote replies and a "… is typing" hint arrive over the same stream, so the Chat tab no longer waits on a timer. If the stream drops the room shows "Reconnecting" and polls every 4 seconds until it is back; while connected it only does a slow 30 s check for anything missed.
+- **Sharing files.** In chat you can attach one PNG, JPG, WebP, PDF, DOCX or ZIP (up to 15 MB) per message. The bytes are checked against the real file signature, stored privately, and readable only by the project's client and hired freelancer, and only once the file has actually been sent. A file you pick but never send is removed automatically. Sent files stay with the project history and cannot be deleted from it.
+- **Limits:** there are no read receipts yet, and there is no file upload on deliverable submissions, only links.
 
 ## Seed data and sample accounts
 

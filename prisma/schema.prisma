@@ -85,14 +85,20 @@ model FileAsset {
   id        String   @id @default(cuid())
   ownerId   String
   owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  kind      String // avatar | resume | portfolio
+  kind      String // avatar | resume | portfolio | attachment
   name      String
   mime      String
   size      Int
   path      String
+  // Set for kind "attachment": only the project's client and hired freelancer may read the file.
+  projectId String?
   createdAt DateTime @default(now())
 
+  messages Message[]
+  notes    DeliverableNote[]
+
   @@index([ownerId, kind])
+  @@index([projectId])
 }
 
 model ClientProfile {
@@ -276,15 +282,17 @@ model Proposal {
 }
 
 model Message {
-  id        String   @id @default(cuid())
+  id        String     @id @default(cuid())
   projectId String
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   senderId  String
-  sender    User     @relation(fields: [senderId], references: [id])
+  sender    User       @relation(fields: [senderId], references: [id])
   body      String
-  flags     String   @default("[]") // JSON string[] e.g. ["scopeCreep"]
-  meta      String   @default("{}") // JSON: scope analysis, mini-quote draft, quote status
-  createdAt DateTime @default(now())
+  flags     String     @default("[]") // JSON string[] e.g. ["scopeCreep"]
+  meta      String     @default("{}") // JSON: scope analysis, mini-quote draft, quote status
+  fileId    String? // optional attachment
+  file      FileAsset? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  createdAt DateTime   @default(now())
 }
 
 model ThankYou {
@@ -340,6 +348,8 @@ model DeliverableNote {
   kind          String // comment | start | submit | change_request | approve
   body          String      @default("")
   url           String      @default("")
+  fileId        String? // optional attached file (for example a submission)
+  file          FileAsset?  @relation(fields: [fileId], references: [id], onDelete: SetNull)
   createdAt     DateTime    @default(now())
 
   @@index([deliverableId])

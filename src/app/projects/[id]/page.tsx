@@ -89,7 +89,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
   let body: React.ReactNode;
   if (onChat) {
-    const messages = (await db.message.findMany({ where: { projectId: id }, include: { sender: true }, orderBy: { createdAt: "asc" } })).map(toMessageDTO);
+    const messages = (await db.message.findMany({ where: { projectId: id }, include: { sender: true, file: true }, orderBy: { createdAt: "asc" } })).map(toMessageDTO);
     body = (
       <ProjectRoom
         project={project} initialMessages={messages} role={viewRole} myUserId={user.id}

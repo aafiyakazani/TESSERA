@@ -94,7 +94,7 @@ export function toProjectDTO(p: ProjectRow): ProjectDTO {
   };
 }
 
-type MessageRow = Prisma.MessageGetPayload<{ include: { sender: true } }>;
+type MessageRow = Prisma.MessageGetPayload<{ include: { sender: true; file: true } }>;
 
 export function toMessageDTO(m: MessageRow): MessageDTO {
   const meta = parseJson<{ scope?: ScopeAnalysis; quote?: MessageDTO["quote"] }>(m.meta, {});
@@ -108,6 +108,7 @@ export function toMessageDTO(m: MessageRow): MessageDTO {
     flags: parseJson<string[]>(m.flags, []),
     scope: meta.scope,
     quote: meta.quote,
+    attachment: m.file ? { id: m.file.id, name: m.file.name, size: m.file.size, mime: m.file.mime } : undefined,
     createdAt: m.createdAt.toISOString(),
   };
 }

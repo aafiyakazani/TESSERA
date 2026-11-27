@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { notFound, parseBody } from "@/lib/http";
 import { parseJson, toJson } from "@/lib/json";
+import { hub } from "@/lib/realtime";
 import { toMessageDTO } from "@/lib/serialize";
 import { apiAuth } from "@/lib/session";
 import type { MessageDTO, ScopeAnalysis, StructuredBrief } from "@/lib/types";
@@ -43,8 +44,9 @@ export async function POST(req: Request, { params }: Ctx) {
     await db.message.update({ where: { id: msg.id }, data: { meta: toJson({ ...meta, scope: { ...meta.scope, quoteStatus: "sent" } }) } });
     const row = await db.message.create({
       data: { projectId: id, senderId: user.id, body: quote.message, meta: toJson({ quote, refMessageId: msg.id }) },
-      include: { sender: true },
+      include: { sender: true, file: true },
     });
+    await hub.publish(id, { type: "chat", by: user.id });
     return NextResponse.json({ message: toMessageDTO(row) });
   }
 
@@ -63,6 +65,7 @@ export async function POST(req: Request, { params }: Ctx) {
       data: { budget: project.budget + meta.quote.price, deadlineDays: project.deadlineDays + meta.quote.days, ...(nextBrief ? { structuredBrief: toJson(nextBrief) } : {}) },
     });
   }
-  const row = await db.message.findUniqueOrThrow({ where: { id: msg.id }, include: { sender: true } });
+  const row = await db.message.findUniqueOrThrow({ where: { id: msg.id }, include: { sender: true, file: true } });
+  await hub.publish(id, { type: "chat", by: user.id });
   return NextResponse.json({ message: toMessageDTO(row) });
 }

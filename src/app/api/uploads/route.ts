@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
 import { putFile, removeStoredFile } from "@/lib/storage";
 import { apiAuth } from "@/lib/session";
+import { MAX_ATTACHMENTS_PER_PERSON, isProjectParticipant, purgeStaleAttachments } from "@/lib/attachments";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ type Rule = { exts: Record<string, string>; max: number; roles: ("client" | "fre
 const RULES: Record<string, Rule> = {
   avatar: { exts: { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" }, max: 2 * MB, roles: ["client", "freelancer"], label: "a PNG, JPG or WebP image up to 2 MB" },
   resume: { exts: { ".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }, max: 5 * MB, roles: ["freelancer"], label: "a PDF or DOCX file up to 5 MB" },
+  attachment: { exts: { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".zip": "application/zip" }, max: 15 * MB, roles: ["client", "freelancer"], label: "a PNG, JPG, WebP, PDF, DOCX or ZIP file up to 15 MB" },
   portfolio: { exts: { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".pdf": "application/pdf" }, max: 8 * MB, roles: ["freelancer"], label: "a PNG, JPG, WebP or PDF file up to 8 MB" },
 };
 const MAX_PORTFOLIO_FILES = 10;
@@ -22,7 +24,7 @@ function signatureOk(ext: string, b: Buffer): boolean {
   if (ext === ".jpg" || ext === ".jpeg") return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
   if (ext === ".webp") return b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP";
   if (ext === ".pdf") return b.subarray(0, 5).toString("latin1") === "%PDF-";
-  if (ext === ".docx") return b[0] === 0x50 && b[1] === 0x4b; // a DOCX is a ZIP
+  if (ext === ".docx" || ext === ".zip") return b[0] === 0x50 && b[1] === 0x4b; // a DOCX is a ZIP too
   return false;
 }
 
@@ -41,9 +43,20 @@ export async function POST(req: Request) {
   const file = form.get("file");
   const rule = RULES[kind];
   if (!rule) return NextResponse.json({ error: "Unknown upload type." }, { status: 400 });
-  if (!rule.roles.includes(role)) return NextResponse.json({ error: "Your account type cannot upload this." }, { status: 403 });
+  if (kind !== "attachment" && !rule.roles.includes(role)) return NextResponse.json({ error: "Your account type cannot upload this." }, { status: 403 });
   if (!(file instanceof File) || file.size === 0) return NextResponse.json({ error: "Choose a file to upload." }, { status: 400 });
   if (file.size > rule.max) return NextResponse.json({ error: `That file is too large. Use ${rule.label}.` }, { status: 413 });
+
+  // Project files: only the two people on the project, and only while it is a live project.
+  let projectId: string | null = null;
+  if (kind === "attachment") {
+    projectId = String(form.get("projectId") ?? "");
+    const proj = projectId ? await db.project.findUnique({ where: { id: projectId }, select: { status: true } }) : null;
+    if (!proj || !(await isProjectParticipant(user.id, projectId))) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+    if (proj.status !== "active") return NextResponse.json({ error: "Files can only be shared while the project is in progress." }, { status: 409 });
+    await purgeStaleAttachments(user.id, projectId);
+    if ((await db.fileAsset.count({ where: { ownerId: user.id, projectId, kind: "attachment" } })) >= MAX_ATTACHMENTS_PER_PERSON) return NextResponse.json({ error: `You have reached the limit of ${MAX_ATTACHMENTS_PER_PERSON} files on this project.` }, { status: 409 });
+  }
 
   const dot = file.name.lastIndexOf(".");
   const ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : "";
@@ -57,7 +70,7 @@ export async function POST(req: Request) {
 
   const path = await putFile(bytes, ext);
   const safeName = file.name.replace(/[^\w.\- ()]/g, "_").slice(0, 120);
-  const asset = await db.fileAsset.create({ data: { ownerId: user.id, kind, name: safeName, mime: rule.exts[ext], size: bytes.length, path } });
+  const asset = await db.fileAsset.create({ data: { ownerId: user.id, kind, name: safeName, mime: rule.exts[ext], size: bytes.length, path, ...(projectId ? { projectId } : {}) } });
 
   // Single-file kinds replace the previous one. The old bytes are removed only after the new record exists.
   let oldId: string | null = null;
@@ -75,6 +88,6 @@ export async function POST(req: Request) {
       await removeStoredFile(old.path);
     }
   }
-  await logActivity(user.id, "upload", kind === "avatar" ? "You updated your profile picture." : kind === "resume" ? "You uploaded your resume." : "You added a portfolio file.");
-  return NextResponse.json({ file: { id: asset.id, name: asset.name, size: asset.size, kind: asset.kind } });
+  if (kind !== "attachment") await logActivity(user.id, "upload", kind === "avatar" ? "You updated your profile picture." : kind === "resume" ? "You uploaded your resume." : "You added a portfolio file.");
+  return NextResponse.json({ file: { id: asset.id, name: asset.name, size: asset.size, mime: asset.mime, kind: asset.kind } });
 }

@@ -10,6 +10,7 @@ import { toJson } from "@/lib/json";
 import { setProjectSkills } from "@/lib/profile";
 import { loadProject } from "@/lib/queries";
 import { apiAuth, requireVerifiedEmail } from "@/lib/session";
+import { deleteProjectFiles } from "@/lib/attachments";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -101,6 +102,7 @@ export async function DELETE(_: Request, { params }: Ctx) {
   if (existing.status === "active" || existing.status === "completed") {
     return NextResponse.json({ error: "A project that is in progress or completed cannot be deleted. Close it instead." }, { status: 409 });
   }
+  await deleteProjectFiles(id);
   await db.project.delete({ where: { id } }); // proposals, messages, skills, milestones cascade
   await logActivity(auth.user.id, "project", `You deleted "${existing.title}".`);
   return NextResponse.json({ ok: true });
