@@ -62,17 +62,6 @@ export function cookieOptions(expires: Date) {
   return { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", expires };
 }
 
-/* Small in-memory throttle for sign-in and reset requests. Per server instance; enough to slow guessing. */
-const hits = new Map<string, number[]>();
-export function throttled(key: string, max = 8, windowMs = 15 * 60_000): boolean {
-  const now = Date.now();
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  recent.push(now);
-  hits.set(key, recent);
-  return recent.length > max;
-}
-export function clearThrottle(key: string) {
-  hits.delete(key);
-}
+export { throttled, clearThrottle } from "./ratelimit";
 
 export const normEmail = (e: string) => e.trim().toLowerCase();

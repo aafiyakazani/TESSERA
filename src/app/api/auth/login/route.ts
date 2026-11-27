@@ -14,14 +14,14 @@ export async function POST(req: Request) {
 
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   const key = `login:${email}:${ip}`;
-  if (throttled(key)) return NextResponse.json({ error: "Too many attempts. Wait a few minutes and try again." }, { status: 429 });
+  if (await throttled(key)) return NextResponse.json({ error: "Too many attempts. Wait a few minutes and try again." }, { status: 429 });
 
   const user = await db.user.findUnique({ where: { email } });
   const ok = await verifyPassword(password, user?.passwordHash);
   // Same message for unknown email, wrong password and sample accounts that have no password.
   if (!user || !ok) return NextResponse.json({ error: "That email and password do not match." }, { status: 401 });
 
-  clearThrottle(key);
+  await clearThrottle(key);
   const { token, expiresAt } = await createSession(user.id, req.headers.get("user-agent") ?? "");
   (await cookies()).set(SESSION_COOKIE, token, cookieOptions(expiresAt));
   return NextResponse.json({ ok: true, redirect: "/dashboard" });

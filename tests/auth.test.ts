@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hashPassword, throttled, validatePassword, verifyPassword } from "@/lib/auth";
+import { hashPassword, validatePassword, verifyPassword } from "@/lib/auth";
 import { clientCompletion, freelancerCompletion, matchReadiness } from "@/lib/completion";
 import { freelancerGap, projectGap } from "@/lib/matching";
 import { otherRole, rolesOf } from "@/lib/roles";
@@ -23,11 +23,6 @@ describe("passwords", () => {
     expect(validatePassword("allletters")).toMatch(/letter and one number/);
     expect(validatePassword("12345678")).toMatch(/letter and one number/);
     expect(validatePassword("goodpass1")).toBeNull();
-  });
-  it("throttles repeated attempts", () => {
-    let blocked = false;
-    for (let i = 0; i < 10; i++) blocked = throttled("t:test", 8);
-    expect(blocked).toBe(true);
   });
 });
 

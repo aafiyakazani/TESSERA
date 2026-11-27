@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   const p = await parseBody(req, z.object({ email: z.string().trim().toLowerCase().email() }));
   if ("error" in p) return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   const { email } = p.data;
-  if (throttled(`forgot:${email}`, 5, 60 * 60_000)) return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
+  if (await throttled(`forgot:${email}`, 5, 60 * 60_000)) return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
 
   // Same response whether or not the account exists, so this cannot be used to look up emails.
   const base = { ok: true, message: "If an account exists for that email, a reset link is on its way." };

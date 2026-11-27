@@ -24,7 +24,7 @@ This project already had a database (Prisma) but no authentication, so real auth
 - **Sign up, sign in, sign out, password reset, change password and email.** Passwords are hashed with scrypt and a per-password salt (`src/lib/auth.ts`). Rules: 8 to 128 characters with a letter and a number.
 - **Sessions are stored in the database.** The cookie holds a random 256-bit token; only its SHA-256 is stored. The cookie is `httpOnly`, `sameSite=lax`, and `secure` in production. Sessions last 30 days, work across devices, and are revoked when the password is reset or changed. An expired session redirects to sign-in.
 - **One person, up to two profiles.** You pick Client or Freelancer at sign-up, and can add the other profile any time from the account menu (**Add a client profile** / **Add a freelancer profile**). People with both get a **Client | Freelancer** switch in the header. The active profile controls the dashboard, matches, profile form and available actions. You can never match with, apply to, or hire your own other profile, and a project you own stays yours in either view (the app offers a one-click switch when an action needs the other profile).
-- **Throttling.** Sign-in, sign-up and reset requests are rate limited per instance (in memory), and sign-in errors never reveal whether an email exists.
+- **Throttling.** Sign-in, sign-up and reset requests are rate limited (`src/lib/ratelimit.ts`), and sign-in errors never reveal whether an email exists. Set `REDIS_URL` and the limits are shared by every server instance and survive restarts; without it they are kept in memory per instance.
 - **Sample accounts cannot be signed in to.** Seeded people have no password, and `@tessera.demo` addresses are reserved so no one can register one.
 - **Authorization is enforced on the server**, not by hiding buttons. `middleware.ts` keeps signed-out visitors off private pages; every page and API route then checks the session and the resource owner. Examples: only a project's owner can edit, close, delete, invite or hire; a freelancer only ever sees their own proposals; a draft brief is invisible to everyone but its owner; someone else's project or file answers 404.
 - **Postgres row-level security is not used.** The equivalent checks live in the route handlers listed above. Add RLS policies as a second layer if you expose the database directly (see `Deploying`).
@@ -104,7 +104,8 @@ Once a client hires a freelancer, `/projects/[id]` opens a shared **Workspace** 
 - **Client:** approve it, or request changes with a description of what to change. The freelancer resubmits and the loop repeats. Each item keeps its full history.
 - **Live updates:** changes appear on the other person's screen immediately, with a toast saying what happened (for example "Priya submitted ... for review"), a highlight on the item, and a "here now / offline" indicator. This uses Server-Sent Events (`/api/projects/[id]/stream`); if the connection drops the page shows "Reconnecting" and polls every 15 seconds until it returns.
 - Only the owner and the hired freelancer can read or write the workspace; anyone else gets a 404. Status changes are enforced on the server (for example only the client can approve, and only submitted work can be approved).
-- **Limits:** the live bus is in memory, so it is real-time among people connected to the same server. Several instances need a shared pub/sub (for example Redis). Chat still refreshes every 4 seconds, and there is no file upload on submissions yet, only links.
+- **Several servers:** with `REDIS_URL` set, live events travel over Redis pub/sub and presence is kept in Redis, so people connected to different instances still see each other instantly. Without it everything stays in one process. Presence entries expire after 60 s, so a server that crashes disappears from "here now" within a minute.
+- **Limits:** chat still refreshes every 4 seconds, and there is no file upload on submissions yet, only links.
 
 ## Seed data and sample accounts
 
@@ -120,7 +121,7 @@ See `.env.example`. Only `DATABASE_URL` is required. `ANTHROPIC_API_KEY`, `RESEN
 2. **Row-level security (optional second layer).** Prisma connects with a database role that bypasses RLS, so the server checks above remain the primary protection. If you also expose the database to clients directly (for example through Supabase's API), enable RLS on every table and write policies per table; none are provided here.
 3. **Files.** A serverless host has no durable disk. Swap `src/lib/storage.ts` for S3 or Supabase Storage, keeping the bucket private.
 4. **Environment.** Set `DATABASE_URL`, `APP_URL` (your public URL), `RESEND_API_KEY` and `EMAIL_FROM` (so reset emails send), and optionally `ANTHROPIC_API_KEY`.
-5. **Build and run.** `npm run build && npm start`, or deploy to Vercel (set the variables in project settings). The in-memory rate limiter is per instance; use a shared store (Redis) when running more than one.
+5. **Build and run.** `npm run build && npm start`, or deploy to Vercel (set the variables in project settings). If you run more than one instance, set `REDIS_URL` (Upstash, Redis Cloud, Railway, ElastiCache) so live updates, presence and rate limits are shared. With one instance you can leave it empty.
 
 ## Decisions and assumptions
 
