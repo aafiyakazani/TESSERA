@@ -146,7 +146,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
 
       <section aria-labelledby="thanks">
         <h2 id="thanks" className="text-3xl">Thank-yous</h2>
-        <p className="mt-1 text-sm text-muted">Clients leave a short note and a sticker when a project ends. There are no star ratings. {completed} completed {completed === 1 ? "project" : "projects"} on Tessera.</p>
+        <p className="mt-1 text-sm text-muted">Clients leave a short note and a sticker when a project ends. Tessera uses thank-you notes instead of star ratings. {completed} completed {completed === 1 ? "project" : "projects"} on Tessera.</p>
         {thanks.length === 0 ? (
           <p className="card mt-4 p-5 text-sm text-muted">No thank-yous yet.</p>
         ) : (
