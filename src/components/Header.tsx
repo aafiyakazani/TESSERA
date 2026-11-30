@@ -10,7 +10,7 @@ import { RoleSwitch } from "./RoleSwitch";
 export async function Header() {
   const user = await getUserOrNull();
   const links = user
-    ? [{ href: "/dashboard", label: "Dashboard" }, { href: "/matches", label: "Matches" }, { href: "/projects", label: "Projects" }]
+    ? [{ href: "/dashboard", label: "Dashboard" }, { href: "/matches", label: "Matches" }, { href: "/projects", label: "Projects" }, { href: "/messages", label: "Messages" }]
     : [];
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">

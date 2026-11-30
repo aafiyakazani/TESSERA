@@ -13,7 +13,7 @@ const hueFor = (s: string) => Array.from(s).reduce((a, c) => (a * 31 + c.charCod
 
 export async function POST(req: Request) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  if (await throttled(`signup:${ip}`, 10, 60 * 60_000)) return NextResponse.json({ error: "Too many sign-up attempts. Try again in an hour." }, { status: 429 });
+  if (await throttled(`signup:${ip}`, Number(process.env.SIGNUP_RATE_LIMIT) || 10, 60 * 60_000)) return NextResponse.json({ error: "Too many sign-up attempts. Try again in an hour." }, { status: 429 });
 
   const p = await parseBody(req, SignupSchema);
   if ("error" in p) {

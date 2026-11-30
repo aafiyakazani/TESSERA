@@ -97,6 +97,8 @@ A tile **snaps** only if no required skill is missing, the total is at least 65,
 
 ## Working together: the live workspace
 
+**Messages.** `/messages` (also `/chat` and `/inbox`) lists every project chat you are part of, most recent first, with the last message and a **Scope change flagged** badge when a request outside the agreed scope is waiting for a quote. It is in the main navigation and on both dashboards; each row opens that project's chat.
+
 Once a client hires a freelancer, `/projects/[id]` opens a shared **Workspace** (and a second tab for chat and the agreed scope).
 
 - The agreed deliverables become trackable items; either person can add more.
