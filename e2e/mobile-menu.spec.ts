@@ -23,7 +23,7 @@ test.describe("phone (375 wide)", () => {
     const menu = page.getByRole("dialog", { name: "Menu" });
     await expect(menu.getByRole("link", { name: "Log in" })).toBeVisible();
     await expect(page.locator("header").getByRole("link", { name: "Sign up" })).toBeVisible(); // in the header row, not repeated in the panel
-    await expect(menu.getByRole("button", { name: /Muted|Sound on/ })).toContainText(/Muted|Sound on/); // the sound control says what it is
+    await expect(menu.getByRole("button", { name: /^Sound is (on|off)/ })).toContainText(/Sound (on|off)/); // the sound control says what it is
     await page.screenshot({ path: process.env.SHOTS ? `${process.env.SHOTS}/mobile-signed-out-open.png` : undefined });
   });
 

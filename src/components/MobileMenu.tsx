@@ -106,6 +106,7 @@ export function MobileMenu({ links, user }: { links: { href: string; label: stri
             <div className="mt-4 border-t border-line pt-3">
               <div className="label mb-1.5">Preferences</div>
               <HeaderControls roomy />
+              <p className="mt-2 text-xs text-muted">Sound plays a soft click when match tiles snap into place. It is off by default.</p>
             </div>
           </div>
         </>
