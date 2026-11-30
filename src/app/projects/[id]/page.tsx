@@ -5,6 +5,7 @@ import { SwitchBanner } from "@/components/SwitchBanner";
 import { ensureDeliverables, loadBoard } from "@/lib/collab";
 import { OwnerBar } from "@/components/projects/OwnerBar";
 import { Milestones } from "@/components/projects/Milestones";
+import { ProjectBriefDetails } from "@/components/ProjectBriefDetails";
 import { ProjectRoom } from "@/components/ProjectRoom";
 import { ProposalsPanel } from "@/components/ProposalsPanel";
 import { canViewProject } from "@/lib/access";
@@ -103,6 +104,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       <div className="space-y-8">
         <header><span className={`chip ${project.status === "active" ? "chip-accent" : ""}`}>{project.status === "active" ? "In progress" : "Completed"}</span><h1 className="mt-2 text-5xl">{project.title}</h1>
           <p className="mt-1 text-sm text-muted">{money(project.budget)} · due {new Date(project.deadline).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · with {counterpart?.name}</p></header>
+        <details className="card max-w-3xl p-5">
+          <summary className="cursor-pointer font-medium">Project brief</summary>
+          <div className="mt-4"><ProjectBriefDetails project={project} /></div>
+        </details>
         <CollabBoard projectId={id} myUserId={user.id} me={viewRole} counterpartName={counterpart?.name ?? "The other person"} counterpartId={counterpart?.userId ?? null} initial={await loadBoard(id)} />
         <Milestones projectId={id} items={milestones} canManage={isOwner && role === "client"} canTick={project.status === "active"} closed={closed} />
       </div>
