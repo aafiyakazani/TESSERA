@@ -4,6 +4,7 @@
  */
 import type { ProjectCriteria, ScopeAnalysis, StructuredBrief } from "./types";
 import { normalizeSkill } from "./scoring";
+import { titleFromSentence } from "./titles";
 
 const SKILL_RULES: [RegExp, string[]][] = [
   [/\b(book(ing|ings)?|checkout|payments?|stripe|subscription)\b/i, ["Stripe"]],
@@ -83,10 +84,7 @@ export function heuristicBrief(raw: string): StructuredBrief {
   const first = sents[0] ?? "New project";
   const asset = ASSETS.find(([re]) => re.test(text));
   const subject = subjectOf(first);
-  const words = first.replace(/[.!?]+$/, "").split(" ");
-  const title = asset
-    ? subject && subject.split(" ").length <= 4 ? `${asset[1]} for ${subject}` : `${asset[1]} project`
-    : words.slice(0, 8).join(" ") + (words.length > 8 ? "..." : "");
+  const title = titleFromSentence(first, asset?.[1] ?? null, subject);
 
   const stated = parseBudget(text);
   const days = parseTimelineDays(text);

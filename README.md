@@ -110,6 +110,21 @@ Once a client hires a freelancer, `/projects/[id]` opens a shared **Workspace** 
 - **Files on submissions.** A freelancer can attach the finished work (and the client a marked-up image or document) to any submission, comment or change request, next to or instead of a link. Same rules as chat attachments: private, checked, and visible only to the two people on the project.
 - **Limits:** there are no read receipts yet.
 
+## Cleaning up test data
+
+Project titles must be specific: the rule-based brief builder never produces "Website project" any more (when the brief is too vague it says "Untitled project"), and a project with a placeholder or gibberish title cannot be published until it is renamed.
+
+To find and remove test junk that is already in a database (placeholder titles, gibberish like "ghg", one-word descriptions):
+
+```bash
+npm run cleanup:projects                                   # lists suspects, changes nothing
+npm run cleanup:projects -- --rename ID="Website for a bakery"
+npm run cleanup:projects -- --delete ID1,ID2               # shows what it would delete
+npm run cleanup:projects -- --delete ID1,ID2 --yes         # really deletes
+```
+
+It uses `DATABASE_URL` and prints which database it is talking to first, so to clean the live site run it with the live URL. It never touches sample or demo data, and refuses to delete a project that has a hired freelancer or is in progress or completed unless you add `--include-active`.
+
 ## Seed data and sample accounts
 
 `npm run seed` creates 13 sample freelancers, 3 sample clients and 5 sample projects in different states (one active with chat history and a flagged scope-creep message, three open, one completed with thank-yous). They are marked **Sample** in the interface and have no passwords. Re-running the seed replaces only sample rows; real users and their data are not touched (invitations real clients sent to sample freelancers are removed with them).

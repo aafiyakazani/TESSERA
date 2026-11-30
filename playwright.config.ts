@@ -46,6 +46,7 @@ export default defineConfig({
       REDIS_URL: "", S3_BUCKET: "",
       STORAGE_DIR: storage,
       APP_URL: "",
+      SIGNUP_RATE_LIMIT: "1000", // every test request comes from one IP, and the suite signs up more than the default 10 an hour
     },
   },
 });
