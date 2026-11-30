@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
@@ -7,10 +8,11 @@ import { blockedUntilVerified } from "./verification";
 
 export { SESSION_COOKIE };
 
-export async function getUserOrNull() {
+/** Cached per request: the header, the banner and the page all ask, but the database is hit once. */
+export const getUserOrNull = cache(async () => {
   const c = await cookies();
   return userForToken(c.get(SESSION_COOKIE)?.value);
-}
+});
 
 export type AuthedUser = NonNullable<Awaited<ReturnType<typeof getUserOrNull>>>;
 
