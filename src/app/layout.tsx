@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { DemoBanner } from "@/components/DemoBanner";
 import { Header } from "@/components/Header";
 import { Providers } from "@/components/Providers";
 import { VerifyBanner } from "@/components/VerifyBanner";
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </a>
         <Providers>
           <Header />
+          <DemoBanner />
           <VerifyBanner />
           <main id="main" className="mx-auto min-h-[70vh] max-w-6xl px-4 py-8 sm:px-6">
             {children}

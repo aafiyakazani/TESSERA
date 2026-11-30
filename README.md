@@ -110,6 +110,16 @@ Once a client hires a freelancer, `/projects/[id]` opens a shared **Workspace** 
 - **Files on submissions.** A freelancer can attach the finished work (and the client a marked-up image or document) to any submission, comment or change request, next to or instead of a link. Same rules as chat attachments: private, checked, and visible only to the two people on the project.
 - **Limits:** there are no read receipts yet.
 
+## Demo mode
+
+**Try the demo** (on the sign-in page) opens a ready-made account in one click, so anyone can see the product without signing up:
+
+- A **disposable guest account** with both profiles filled in (a data analyst who is also a small-bakery owner). Use the **Client | Freelancer** switch to see both sides.
+- **Scores** on both sides: sample freelancers scored against the visitor's open brief, and sample projects scored against their freelancer profile.
+- **A live scope-change chat** on a project they own (a request outside the agreed scope is flagged and a mini-quote is waiting to accept), and one on a project they are hired for (a drafted mini-quote ready to send).
+
+It is **not a shared login**. Every click creates a new account with a random password nobody is told, so there is no demo password to leak. Guest accounts are flagged `isGuest`, hidden from the real marketplace (their briefs and profiles never show to anyone else), may only interact with sample projects and freelancers, and are deleted with everything made for them 24 hours later (expired guests are cleaned up whenever someone starts a new demo; at most 300 can exist at once, and each visitor can start 10 an hour). The demo needs the sample data: run `npm run seed` once.
+
 ## Seed data and sample accounts
 
 `npm run seed` creates 13 sample freelancers, 3 sample clients and 5 sample projects in different states (one active with chat history and a flagged scope-creep message, three open, one completed with thank-yous). They are marked **Sample** in the interface and have no passwords. Re-running the seed replaces only sample rows; real users and their data are not touched (invitations real clients sent to sample freelancers are removed with them).
