@@ -11,7 +11,8 @@
     "seed": "tsx prisma/seed.ts",
     "postinstall": "prisma generate",
     "check:integrations": "tsx scripts/check-integrations.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "cleanup:projects": "tsx scripts/cleanup-projects.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

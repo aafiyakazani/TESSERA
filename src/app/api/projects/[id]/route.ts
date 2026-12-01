@@ -10,6 +10,7 @@ import { toJson } from "@/lib/json";
 import { setProjectSkills } from "@/lib/profile";
 import { loadProject } from "@/lib/queries";
 import { apiAuth, requireVerifiedEmail } from "@/lib/session";
+import { placeholderReason } from "@/lib/titles";
 import { deleteProjectFiles } from "@/lib/attachments";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +69,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if (!title || skillCount === 0 || !budget) {
       return NextResponse.json({ error: "Before publishing, add a title, at least one required skill and a budget." }, { status: 400 });
     }
+    const vague = placeholderReason(title);
+    if (vague) return NextResponse.json({ error: `Give the project a specific title before publishing, for example "Website for a bakery". Right now ${vague}.` }, { status: 400 });
     data.status = "open";
     activityText = `You published "${title}". Freelancers can now see it.`;
   } else if (d.action === "unpublish") {

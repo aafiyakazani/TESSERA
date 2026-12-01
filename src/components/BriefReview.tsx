@@ -1,4 +1,5 @@
 "use client";
+import { placeholderReason } from "@/lib/titles";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -34,6 +35,7 @@ export function BriefReview({ project, canEdit, fallbackNote }: { project: Proje
     const dl = deliverables.split("\n").map((d) => d.trim()).filter(Boolean);
     const p: string[] = [];
     if (!title.trim()) p.push("Add a project title.");
+    else if (publish && placeholderReason(title)) p.push(`Give the project a specific title before publishing, for example "Website for a bakery". Right now ${placeholderReason(title)}.`);
     if (dl.length === 0) p.push("List at least one deliverable.");
     if (skills.length === 0) p.push("Add at least one required skill.");
     if (dl.length > 8) p.push("Keep deliverables to 8 or fewer.");
