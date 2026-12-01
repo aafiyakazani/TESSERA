@@ -114,7 +114,7 @@ export function FreelancerProfileForm({ initial, mode, skillSuggestions }: { ini
   const num = (k: "yearsExperience" | "hourlyRate" | "minProjectPrice" | "availabilityHoursPerWeek") => (e: React.ChangeEvent<HTMLInputElement>) => up(k, Math.max(0, Math.floor(Number(e.target.value) || 0)));
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); save(true); }} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+    <form onSubmit={(e) => { e.preventDefault(); save(mode === "onboarding"); }} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 space-y-6">
         <section className={section} aria-labelledby="s-basic">
           <h2 id="s-basic" className="text-2xl">The basics</h2>
@@ -234,8 +234,15 @@ export function FreelancerProfileForm({ initial, mode, skillSuggestions }: { ini
       <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
         <CompletionMeter percent={completion.percent} missing={completion.missing} />
         <div className="card space-y-3 p-5">
-          <button type="submit" className="btn btn-primary w-full" disabled={!!saving}>{saving === "finish" ? <><Spinner /> Saving</> : mode === "onboarding" ? "Save and continue" : "Save profile"}</button>
-          <button type="button" className="btn btn-ghost w-full" disabled={!!saving} onClick={() => save(false)}>{saving === "progress" ? <><Spinner /> Saving</> : "Save progress"}</button>
+          {mode === "onboarding" ? (
+            <>
+              <button type="submit" className="btn btn-primary w-full" disabled={!!saving}>{saving === "finish" ? <><Spinner /> Saving</> : "Save and continue"}</button>
+              <button type="button" className="btn btn-ghost w-full" disabled={!!saving} onClick={() => save(false)}>{saving === "progress" ? <><Spinner /> Saving</> : "Save and keep editing"}</button>
+            </>
+          ) : (
+            // One button when editing: it saves and stays here, and the completion meter shows what is still missing.
+            <button type="submit" className="btn btn-primary w-full" disabled={!!saving}>{saving ? <><Spinner /> Saving</> : "Save changes"}</button>
+          )}
           {mode === "onboarding" ? <Link href="/dashboard" className="block text-center text-sm text-muted underline-offset-4 hover:underline">Finish later</Link> : <Link href="/profile" className="block text-center text-sm text-muted underline-offset-4 hover:underline">View my profile</Link>}
           {dirty && <p className="text-center text-xs text-warn" role="status">You have unsaved changes.</p>}
         </div>

@@ -92,7 +92,7 @@ export function ClientProfileForm({ initial, mode }: { initial: ClientFormInitia
       <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
         <CompletionMeter percent={completion.percent} missing={completion.missing} />
         <div className="card space-y-3 p-5">
-          <button type="submit" className="btn btn-primary w-full" disabled={saving}>{saving ? <><Spinner /> Saving</> : mode === "onboarding" ? "Save and continue" : "Save profile"}</button>
+          <button type="submit" className="btn btn-primary w-full" disabled={saving}>{saving ? <><Spinner /> Saving</> : mode === "onboarding" ? "Save and continue" : "Save changes"}</button>
           {mode === "onboarding" ? <Link href="/dashboard" className="block text-center text-sm text-muted underline-offset-4 hover:underline">Finish later</Link> : <Link href="/profile" className="block text-center text-sm text-muted underline-offset-4 hover:underline">View my profile</Link>}
           {dirty && <p className="text-center text-xs text-warn" role="status">You have unsaved changes.</p>}
         </div>
