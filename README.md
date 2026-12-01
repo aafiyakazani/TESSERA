@@ -97,6 +97,8 @@ A tile **snaps** only if no required skill is missing, the total is at least 65,
 
 ## Working together: the live workspace
 
+**Messages.** `/messages` (also `/chat` and `/inbox`) lists every project chat you are part of, most recent first, with the last message and a **Scope change flagged** badge when a request outside the agreed scope is waiting for a quote. It is in the main navigation and on both dashboards; each row opens that project's chat.
+
 Once a client hires a freelancer, `/projects/[id]` opens a shared **Workspace** (and a second tab for chat and the agreed scope).
 
 - The agreed deliverables become trackable items; either person can add more.
@@ -124,6 +126,16 @@ npm run cleanup:projects -- --delete ID1,ID2 --yes         # really deletes
 ```
 
 It uses `DATABASE_URL` and prints which database it is talking to first, so to clean the live site run it with the live URL. It never touches sample or demo data, and refuses to delete a project that has a hired freelancer or is in progress or completed unless you add `--include-active`.
+
+## Demo mode
+
+**Try the demo** (on the sign-in page) opens a ready-made account in one click, so anyone can see the product without signing up:
+
+- A **disposable guest account** with both profiles filled in (a data analyst who is also a small-bakery owner). Use the **Client | Freelancer** switch to see both sides.
+- **Scores** on both sides: sample freelancers scored against the visitor's open brief, and sample projects scored against their freelancer profile.
+- **A live scope-change chat** on a project they own (a request outside the agreed scope is flagged and a mini-quote is waiting to accept), and one on a project they are hired for (a drafted mini-quote ready to send).
+
+It is **not a shared login**. Every click creates a new account with a random password nobody is told, so there is no demo password to leak. Guest accounts are flagged `isGuest`, hidden from the real marketplace (their briefs and profiles never show to anyone else), may only interact with sample projects and freelancers, and are deleted with everything made for them 24 hours later (expired guests are cleaned up whenever someone starts a new demo; at most 300 can exist at once, and each visitor can start 10 an hour). The demo needs the sample data: run `npm run seed` once.
 
 ## Seed data and sample accounts
 
@@ -162,7 +174,10 @@ See `.env.example`. Only `DATABASE_URL` is required. `ANTHROPIC_API_KEY`, `RESEN
 
 ## Deploying
 
-1. **Database.** Create a hosted Postgres database (Supabase, Neon, Railway, RDS) and set `DATABASE_URL` to its connection string (add `?sslmode=require` if the host needs it). In production run `npx prisma migrate deploy`; it applies the migrations in `prisma/migrations`. To change the schema locally, edit `prisma/schema.prisma`, run `npx prisma migrate dev --name what_changed`, and commit the new migration folder.
+1. **Database.** Create a hosted Postgres database (Supabase, Neon, Railway, RDS) and set `DATABASE_URL` to its connection string (add `?sslmode=require` if the host needs it). To change the schema locally, edit `prisma/schema.prisma`, run `npx prisma migrate dev --name what_changed`, and commit the new migration folder.
+   - **Serverless hosts (Vercel): mind the connection limit.** Every request can run in a new instance, and Prisma by default opens up to 2 x CPU + 1 connections per instance, so a pooled database runs out of connections and pages fail with "Application error" (this was reproduced: 34 of 40 concurrent page loads failed against a database allowing 6 connections). Tessera therefore limits itself to **one connection per instance when it runs on Vercel**, and you can set `DATABASE_POOL_SIZE` to change that anywhere. Anything you write in the URL (`connection_limit`, `pool_timeout`, `pgbouncer`) wins.
+   - **Supabase:** for the running site use the **Transaction pooler** string (port **6543**; `pgbouncer=true` is added for you). It serves many instances from few database connections. Migrations need a normal session, so give the build the **Session pooler** (or direct) string as a second variable `DIRECT_URL` and use this Vercel build command: `DATABASE_URL="$DIRECT_URL" npx prisma migrate deploy && next build`. If you use only the Session pooler string for everything, it works for small traffic but is limited to roughly 15 concurrent instances on the free plan.
+   - **Finding errors.** Every uncaught server error is logged as one JSON line (`"level":"error"`, with route and digest) by `src/instrumentation.ts`; the digest shown on the error screen matches it. In Vercel: your project, **Logs**, search for the digest.
 2. **Row-level security (optional second layer).** Prisma connects with a database role that bypasses RLS, so the server checks above remain the primary protection. If you also expose the database to clients directly (for example through Supabase's API), enable RLS on every table and write policies per table; none are provided here.
 3. **Files.** A serverless host has no durable disk, so use object storage: set `S3_BUCKET` (plus `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, and `S3_ENDPOINT` for services other than AWS) and uploads go there instead of the local folder. It works with AWS S3, Cloudflare R2, Supabase Storage (its S3 endpoint) and MinIO. Keep the bucket **private**: the app never links to it, it streams every file through `/api/files/[id]` after checking who is asking. Files saved on disk before you switched still open (the app falls back to the old folder), but copy them into the bucket when convenient. `S3_PREFIX` keeps several environments in one bucket apart; `S3_REGION` defaults to `us-east-1`.
 4. **Environment.** Set `DATABASE_URL`, `APP_URL` (your public URL), `RESEND_API_KEY` and `EMAIL_FROM` (so reset emails send), and optionally `ANTHROPIC_API_KEY`.

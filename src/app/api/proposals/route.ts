@@ -24,8 +24,10 @@ export async function POST(req: Request) {
   const p = await parseBody(req, Body);
   if ("error" in p) return p.error;
   const d = p.data;
-  const project = await db.project.findUnique({ where: { id: d.projectId } });
+  const project = await db.project.findUnique({ where: { id: d.projectId }, include: { client: { select: { isDemo: true, isGuest: true } } } });
   if (!project) return notFound("Project not found");
+  if (project.client.isGuest && !user.isGuest) return notFound("Project not found"); // a demo visitor's brief is invisible to real people
+  if (user.isGuest && !project.client.isDemo && project.clientId !== user.id) return NextResponse.json({ error: "Demo accounts can only work with sample projects." }, { status: 403 });
 
   if (role === "freelancer") {
     if (!user.profile) return NextResponse.json({ error: "Create your freelancer profile first." }, { status: 403 });
@@ -52,6 +54,8 @@ export async function POST(req: Request) {
   if (project.status !== "open") return NextResponse.json({ error: "Publish the project before inviting freelancers." }, { status: 409 });
   const target = await db.freelancerProfile.findUnique({ where: { id: d.freelancerId }, include: { user: true } });
   if (!target) return notFound("Freelancer not found");
+  if (user.isGuest && !target.user.isDemo) return NextResponse.json({ error: "Demo accounts can only invite sample freelancers." }, { status: 403 });
+  if (target.user.isGuest) return notFound("Freelancer not found");
   if (target.userId === user.id) return NextResponse.json({ error: "You cannot invite yourself to your own project." }, { status: 400 });
   const existing = await db.proposal.findUnique({ where: { projectId_freelancerId: { projectId: project.id, freelancerId: target.id } } });
   if (existing) return NextResponse.json({ proposal: existing, already: true });

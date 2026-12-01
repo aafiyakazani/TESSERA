@@ -4,9 +4,10 @@ import { db } from "@/lib/db";
 import { freelancerCompletion } from "@/lib/completion";
 import { money } from "@/lib/format";
 import { freelancerGap, projectGap, scoreProjectFor } from "@/lib/matching";
-import { loadFreelancer } from "@/lib/queries";
+import { loadFreelancer, openProjectsFor } from "@/lib/queries";
 import { projectInclude, toProjectDTO } from "@/lib/serialize";
 import type { AuthedUser } from "@/lib/session";
+import { ChatsPanel } from "./ChatsPanel";
 import { ActivityList, Empty, Panel, STATUS_LABEL, Stat, daysLeft, dueLabel, statusChip } from "./parts";
 
 export async function FreelancerHome({ user }: { user: AuthedUser }) {
@@ -15,7 +16,7 @@ export async function FreelancerHome({ user }: { user: AuthedUser }) {
   const [portfolioCount, sidequestCount, openRows, mine, hired, activity, milestones] = await Promise.all([
     db.portfolioItem.count({ where: { profileId: profile.id } }),
     db.sidequest.count({ where: { profileId: profile.id } }),
-    db.project.findMany({ where: { status: "open" }, include: projectInclude }),
+    db.project.findMany({ where: openProjectsFor(user.id), include: projectInclude }),
     db.proposal.findMany({ where: { freelancerId: profile.id }, include: { project: { include: projectInclude } }, orderBy: { createdAt: "desc" } }),
     db.project.findMany({ where: { hiredId: profile.id, status: { in: ["active", "completed"] } }, include: { client: true }, orderBy: { updatedAt: "desc" } }),
     db.activity.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 6 }),
@@ -112,6 +113,7 @@ export async function FreelancerHome({ user }: { user: AuthedUser }) {
           </Panel>
         </div>
         <div className="space-y-6">
+          <ChatsPanel userId={user.id} />
           <Panel title="Upcoming deadlines" id="dl">
             {deadlines.length === 0 ? <Empty>No deadlines coming up.</Empty> : (
               <ul className="px-5 pb-3">

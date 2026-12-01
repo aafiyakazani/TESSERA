@@ -5,6 +5,7 @@ import { useState } from "react";
 import { money } from "@/lib/format";
 import type { ProjectDTO, Role } from "@/lib/types";
 import { Avatar } from "./CoverArt";
+import { ProjectBriefDetails } from "./ProjectBriefDetails";
 import { ProposalComposer } from "./ProposalComposer";
 import { useToast } from "./Providers";
 
@@ -37,13 +38,8 @@ export function ProposalsPanel({ project, isOwner, role, proposals }: { project:
       <header className="max-w-3xl">
         <p className="label">Open for proposals</p>
         <h1 className="mt-1 text-5xl">{project.title}</h1>
-        <p className="mt-2 text-lg text-muted">{project.brief.summary || project.rawBrief}</p>
         <p className="mt-2 text-sm text-muted">{money(project.budget)} · {project.deadlineDays} days{project.startDate ? ` · start ${new Date(project.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""} · posted by {project.clientName}</p>
-        <div className="mt-3 flex flex-wrap gap-1.5">{project.requiredSkills.map((s) => <span key={s} className="chip chip-accent">{s}</span>)}</div>
-        {project.brief.deliverables.length > 0 && (
-          <div className="mt-4"><div className="label">Deliverables</div><ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">{project.brief.deliverables.map((d) => <li key={d}>{d}</li>)}</ul></div>
-        )}
-        {project.availabilityNote && <p className="mt-3 text-sm"><span className="label mr-1">Availability</span>{project.availabilityNote}</p>}
+        <div className="mt-4"><ProjectBriefDetails project={project} /></div>
       </header>
 
       {role === "freelancer" && (

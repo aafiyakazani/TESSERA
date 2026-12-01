@@ -9,6 +9,7 @@ import { loadMatchableFreelancers } from "@/lib/queries";
 import { scoreFreelancer } from "@/lib/scoring";
 import type { AuthedUser } from "@/lib/session";
 import type { ScopeAnalysis } from "@/lib/types";
+import { ChatsPanel } from "./ChatsPanel";
 import { ActivityList, Empty, Panel, STATUS_LABEL, Stat, daysLeft, dueLabel, statusChip } from "./parts";
 
 export async function ClientHome({ user }: { user: AuthedUser }) {
@@ -98,6 +99,7 @@ export async function ClientHome({ user }: { user: AuthedUser }) {
         </Panel>
 
         <div className="space-y-6">
+          <ChatsPanel userId={user.id} />
           <Panel title="Upcoming milestones" id="ms">
             {milestones.length === 0 ? <Empty>No upcoming milestones. Add them from a project page.</Empty> : (
               <ul className="px-5 pb-3">

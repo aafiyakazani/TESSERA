@@ -51,7 +51,9 @@ export async function fillFreelancerProfile(page: Page, name: string) {
   expect(r.ok(), await r.text()).toBeTruthy();
 }
 
-export const BRIEF = "I need a marketing website for my bakery built with React and Next.js. It needs a landing page, a menu page and an online ordering form. Budget around $1500, and I would like it done within three weeks.";
+export const BRIEF = "I need a marketing website for my bakery built with React and Next.js. It needs a landing page, a menu page and an online ordering form. Budget around $1500, and I would like it done within three weeks. The bakery has been in our family since 1994 and we sell sourdough, pastries and custom cakes. We want the site to feel warm and local, with real photos and our seasonal specials front and centre. Customers should be able to see opening hours and find us on a map. We already have our logo and photos ready to share.";
+/** The last sentence of BRIEF: far enough in that a short summary would not include it. */
+export const BRIEF_LAST_SENTENCE = /logo and photos ready to share/;
 
 export async function openAccountMenu(page: Page) {
   await page.locator('header button[aria-haspopup="menu"]').click();

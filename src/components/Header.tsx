@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { getUserOrNull } from "@/lib/session";
 import { AccountMenu } from "./AccountMenu";
 import { HeaderControls } from "./HeaderControls";
@@ -8,9 +9,12 @@ import { rolesOf } from "@/lib/roles";
 import { RoleSwitch } from "./RoleSwitch";
 
 export async function Header() {
-  const user = await getUserOrNull();
+  // If the database hiccups, the header still renders instead of taking the whole page down with it.
+  let user: Awaited<ReturnType<typeof getUserOrNull>> = null;
+  let degraded = false;
+  try { user = await getUserOrNull(); } catch (e) { unstable_rethrow(e); /* Next.js control-flow errors must pass through */ degraded = true; console.error("[header] could not load the signed-in user:", (e as Error).message); }
   const links = user
-    ? [{ href: "/dashboard", label: "Dashboard" }, { href: "/matches", label: "Matches" }, { href: "/projects", label: "Projects" }]
+    ? [{ href: "/dashboard", label: "Dashboard" }, { href: "/matches", label: "Matches" }, { href: "/projects", label: "Projects" }, { href: "/messages", label: "Messages" }]
     : [];
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
@@ -24,7 +28,9 @@ export async function Header() {
           {user?.role === "client" && <Link href="/brief/new" className="btn btn-primary !min-h-[36px] !px-3 !py-1.5">New brief</Link>}
           {user && rolesOf(user).length > 1 && <RoleSwitch role={user.role as "client" | "freelancer"} />}
           <HeaderControls />
-          {user ? (
+          {degraded ? (
+            <span role="status" className="text-sm text-muted">Having trouble loading your account. <a href="" className="underline underline-offset-4">Refresh</a></span>
+          ) : user ? (
             <AccountMenu name={user.name} role={user.role as "client" | "freelancer"} roles={rolesOf(user)} hue={user.hue} avatarUrl={user.avatarFileId ? `/api/files/${user.avatarFileId}` : null} />
           ) : (
             <div className="flex items-center gap-2">
