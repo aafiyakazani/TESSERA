@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { availabilityFit, scoreFreelancer } from "@/lib/scoring";
 import { criteriaOf, freelancerGap, matchReasons, projectGap, scoreProjectFor } from "@/lib/matching";
 import { matchReadiness } from "@/lib/completion";
-import { loadFreelancers, loadFreelancer } from "@/lib/queries";
+import { loadFreelancers, loadFreelancer, openProjectsFor } from "@/lib/queries";
 import { projectInclude, toProjectDTO } from "@/lib/serialize";
 import { getCurrentUser } from "@/lib/session";
 
@@ -76,7 +76,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
   if (!me) return <div className="card max-w-xl p-6">Your freelancer profile is missing. <Link href="/onboarding" className="underline">Set it up</Link>.</div>;
   const gap = freelancerGap(me);
   const [rows, saved, mine] = await Promise.all([
-    db.project.findMany({ where: { status: "open", clientId: { not: user.id } }, include: { ...projectInclude, client: { include: { clientProfile: true } } }, orderBy: { createdAt: "desc" } }),
+    db.project.findMany({ where: openProjectsFor(user.id), include: { ...projectInclude, client: { include: { clientProfile: true } } }, orderBy: { createdAt: "desc" } }),
     db.savedProject.findMany({ where: { userId: user.id }, select: { projectId: true } }),
     db.proposal.findMany({ where: { freelancerId: me.id }, select: { projectId: true, status: true } }),
   ]);

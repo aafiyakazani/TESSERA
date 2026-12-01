@@ -26,3 +26,10 @@ export async function skillVocabulary() {
 export async function loadMatchableFreelancers() {
   return (await loadFreelancers()).filter((f) => matchReadiness(f).ready);
 }
+
+/**
+ * Which open projects a person may be shown as something to apply to: every open project except their own.
+ * One rule used by Matches and the dashboard so they cannot drift apart. (Applying to your own project is
+ * also refused by the API; this keeps it from being offered at all.)
+ */
+export const openProjectsFor = (userId: string) => ({ status: "open", clientId: { not: userId } }) as const;
