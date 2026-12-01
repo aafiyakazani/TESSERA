@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { BRIEF, confirmEmail, emailFor, fillFreelancerProfile, signUp } from "./helpers";
+import { BRIEF, BRIEF_LAST_SENTENCE, confirmEmail, emailFor, fillFreelancerProfile, signUp } from "./helpers";
 
 // A 1x1 PNG, used as the "finished work" the freelancer uploads.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
@@ -28,12 +28,17 @@ test("client publishes, freelancer applies, they work together live", async ({ b
   await expect(client).toHaveURL(/\/projects\/[a-z0-9]+$/);
   const projectUrl = client.url();
   await expect(client.getByText(/Published/).first()).toBeVisible();
+  // The detail page shows the client's FULL description, including the last sentence the short summary leaves out.
+  await expect(client.getByRole("heading", { name: "Full description" })).toBeVisible();
+  await expect(client.getByText(BRIEF_LAST_SENTENCE)).toBeVisible();
 
   // ---- Freelancer: sign up, profile, confirm email, apply
   await signUp(free, "freelancer", "Priya Dev", emailFor("priya"));
   await fillFreelancerProfile(free, "Priya Dev");
   await confirmEmail(free);
   await free.goto(projectUrl);
+  await expect(free.getByText(BRIEF_LAST_SENTENCE)).toBeVisible(); // a freelancer reads the whole brief before applying
+  await expect(free.getByRole("heading", { name: "Deliverables" })).toBeVisible();
   await free.getByRole("button", { name: "Apply to this project" }).click();
   await free.getByLabel("Cover note").fill("I have built several Next.js marketing sites and would start with the landing page, then the menu and ordering form.");
   await free.getByRole("button", { name: /Send proposal/ }).click();
@@ -48,6 +53,7 @@ test("client publishes, freelancer applies, they work together live", async ({ b
   // ---- Both in the shared workspace
   await free.goto(projectUrl);
   await expect(free.getByRole("heading", { name: "Workspace" })).toBeVisible();
+  await expect(free.getByText("Project brief")).toBeVisible(); // the brief stays one click away while working
   await expect(client.getByText(/Priya Dev is here now/)).toBeVisible(); // live presence
 
   // Freelancer starts work -> the client's open page updates without a reload

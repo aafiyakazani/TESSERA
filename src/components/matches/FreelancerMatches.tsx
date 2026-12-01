@@ -35,7 +35,8 @@ function Card({ p }: { p: ProjectItem }) {
         </div>
         {p.total !== null && <div className="text-right"><div className="font-display text-5xl leading-none">{p.total}</div><div className="text-xs text-muted">match score</div></div>}
       </div>
-      <p className="mt-3 line-clamp-3 text-sm">{p.summary}</p>
+      <p className="mt-3 line-clamp-3 break-words text-sm">{p.summary}</p>
+      {p.summary.length > 160 && <Link href={`/projects/${p.id}`} className="mt-1 inline-block text-sm underline underline-offset-4">Read the full brief</Link>}
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <div><dt className="label">Budget</dt><dd className="mt-0.5 font-medium">{money(p.budget)}</dd></div>
         <div><dt className="label">Timeline</dt><dd className="mt-0.5 font-medium">{p.deadlineDays} days</dd></div>

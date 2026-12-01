@@ -62,6 +62,21 @@ function subjectOf(first: string) {
 const roundTo = (n: number, step: number) => Math.round(n / step) * step;
 const sentences = (t: string) => t.replace(/\s+/g, " ").split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean);
 
+/** Cuts at a word boundary with an ellipsis, and only when the text is longer than `max`. */
+export function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 3);
+  const at = cut.lastIndexOf(" ");
+  return (at > max * 0.6 ? cut.slice(0, at) : cut).trimEnd() + "...";
+}
+
+/** The first sentences, whole, up to the schema limit of 500 characters. */
+export function summaryOf(sents: string[]): string {
+  let out = "";
+  for (const s of sents.slice(0, 3)) { if ((out + " " + s).trim().length > 500) break; out = (out + " " + s).trim(); }
+  return out || clip(sents[0] ?? "", 500);
+}
+
 export function heuristicBrief(raw: string): StructuredBrief {
   const text = raw.trim();
   const sents = sentences(text);
@@ -76,7 +91,7 @@ export function heuristicBrief(raw: string): StructuredBrief {
       s.replace(/^(we|i)\s+(also\s+)?(need|want|are looking for|would like)( to)?\s+/i, "").replace(/[.!?]+$/, ""),
     )
     .map((s) => s.replace(/^(need|want)\s+/i, ""))
-    .map((s) => (s.length > 90 ? s.slice(0, 87).trimEnd() + "..." : s))
+    .map((s) => clip(s, 160)) // 160 is the schema limit; cut on a word boundary, and only if really needed
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
     .slice(0, 5);
 
@@ -103,7 +118,7 @@ export function heuristicBrief(raw: string): StructuredBrief {
 
   const content = deliverables.length ? deliverables : sents.filter((s) => !logistics.test(s)).slice(0, 3);
   return {
-    title, summary: sents.slice(0, 2).join(" ").slice(0, 260), deliverables: content.length ? content : [title],
+    title, summary: summaryOf(sents), deliverables: content.length ? content : [title],
     requiredSkills, suggestedBudgetRange: range, suggestedTimelineDays: days ?? Math.max(14, Math.round(hours / 2)),
     tone, missingInfo: missingInfo.slice(0, 2),
   };
