@@ -3,7 +3,7 @@ import { matchReadiness } from "./profile";
 import { freelancerInclude, projectInclude, toFreelancerDTO, toProjectDTO } from "./serialize";
 
 export async function loadFreelancers() {
-  const rows = await db.freelancerProfile.findMany({ include: freelancerInclude, orderBy: { id: "asc" } });
+  const rows = await db.freelancerProfile.findMany({ where: { user: { isGuest: false } }, include: freelancerInclude, orderBy: { id: "asc" } }); // demo guests never appear in the real marketplace
   return rows.map(toFreelancerDTO);
 }
 
@@ -32,4 +32,4 @@ export async function loadMatchableFreelancers() {
  * One rule used by Matches and the dashboard so they cannot drift apart. (Applying to your own project is
  * also refused by the API; this keeps it from being offered at all.)
  */
-export const openProjectsFor = (userId: string) => ({ status: "open", clientId: { not: userId } }) as const;
+export const openProjectsFor = (userId: string) => ({ status: "open", clientId: { not: userId }, client: { isGuest: false } }) as const; // demo guests' briefs are not shown to anyone else

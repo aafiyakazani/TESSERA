@@ -1,4 +1,5 @@
 "use client";
+import { MatchPrompt } from "./MatchPrompt";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { money, timeAgo } from "@/lib/format";
@@ -63,7 +64,7 @@ function Card({ p }: { p: ProjectItem }) {
   );
 }
 
-export function FreelancerMatches({ items, gap }: { items: ProjectItem[]; gap: string | null }) {
+export function FreelancerMatches({ items, gap, missing }: { items: ProjectItem[]; gap: string | null; missing: string[] }) {
   const [sort, setSort] = useState<"best" | "newest" | "budget" | "short">(gap ? "newest" : "best");
   const [skills, setSkills] = useState<{ name: string }[]>([]);
   const [minBudget, setMinBudget] = useState("");
@@ -85,11 +86,7 @@ export function FreelancerMatches({ items, gap }: { items: ProjectItem[]; gap: s
 
   return (
     <div>
-      {gap && (
-        <p role="status" className="mb-6 rounded-md border border-warn/50 bg-warn/10 px-4 py-3 text-sm">
-          {gap} <Link href="/profile/edit" className="underline underline-offset-4">Complete your profile</Link> to improve your matches. Projects are listed newest first until then.
-        </p>
-      )}
+      {gap && <MatchPrompt missing={missing} />}
       <div className="grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside className="card space-y-4 self-start p-5 lg:sticky lg:top-24" aria-label="Filters">
           <div className="flex items-center justify-between"><h2 className="text-2xl">Filters</h2>{filtered && <button type="button" onClick={reset} className="text-sm text-accent-strong underline underline-offset-4">Reset</button>}</div>

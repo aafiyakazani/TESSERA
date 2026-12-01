@@ -96,7 +96,7 @@ export default async function MatchesPage({ searchParams }: { searchParams: Prom
     <div>
       <p className="label">For freelancers</p>
       <h1 className="mt-1 mb-6 text-5xl">Matches</h1>
-      <FreelancerMatches items={items} gap={gap} />
+      <FreelancerMatches items={items} gap={gap} missing={matchReadiness(me).missing} />
     </div>
   );
 }
