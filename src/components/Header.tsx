@@ -14,7 +14,7 @@ export async function Header() {
   let degraded = false;
   try { user = await getUserOrNull(); } catch (e) { unstable_rethrow(e); /* Next.js control-flow errors must pass through */ degraded = true; console.error("[header] could not load the signed-in user:", (e as Error).message); }
   const links = user
-    ? [{ href: "/dashboard", label: "Dashboard" }, { href: "/matches", label: "Matches" }, { href: "/projects", label: "Projects" }]
+    ? [{ href: "/dashboard", label: "Dashboard" }, { href: "/matches", label: "Matches" }, { href: "/projects", label: "Projects" }, { href: "/messages", label: "Messages" }]
     : [];
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">

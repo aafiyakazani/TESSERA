@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * This only checks that a session cookie exists; every page and API route still
  * verifies the session against the database and checks permissions itself.
  */
-const PRIVATE = ["/dashboard", "/matches", "/profile", "/settings", "/onboarding", "/projects", "/brief", "/freelancers", "/freelancer"];
+const PRIVATE = ["/dashboard", "/matches", "/profile", "/settings", "/onboarding", "/projects", "/brief", "/freelancers", "/freelancer", "/messages", "/chat", "/inbox"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

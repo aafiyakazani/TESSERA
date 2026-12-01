@@ -7,6 +7,7 @@ import { freelancerGap, projectGap, scoreProjectFor } from "@/lib/matching";
 import { loadFreelancer, openProjectsFor } from "@/lib/queries";
 import { projectInclude, toProjectDTO } from "@/lib/serialize";
 import type { AuthedUser } from "@/lib/session";
+import { ChatsPanel } from "./ChatsPanel";
 import { ActivityList, Empty, Panel, STATUS_LABEL, Stat, daysLeft, dueLabel, statusChip } from "./parts";
 
 export async function FreelancerHome({ user }: { user: AuthedUser }) {
@@ -112,6 +113,7 @@ export async function FreelancerHome({ user }: { user: AuthedUser }) {
           </Panel>
         </div>
         <div className="space-y-6">
+          <ChatsPanel userId={user.id} />
           <Panel title="Upcoming deadlines" id="dl">
             {deadlines.length === 0 ? <Empty>No deadlines coming up.</Empty> : (
               <ul className="px-5 pb-3">
