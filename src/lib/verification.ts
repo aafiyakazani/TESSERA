@@ -20,6 +20,20 @@ export function verificationRequired(env: Env = process.env): boolean {
 
 export const isVerified = (u: { emailVerifiedAt: Date | null }) => u.emailVerifiedAt !== null;
 
+export type EmailStatus = { verified: boolean; message: string };
+
+/**
+ * What the account settings page should say about the email address, or null to say nothing.
+ * When confirmation is not enforced on this site (no email provider), the status would only be noise,
+ * so nothing is shown.
+ */
+export function emailStatusFor(u: { email: string; emailVerifiedAt: Date | null }, env: Env = process.env): EmailStatus | null {
+  if (!verificationRequired(env)) return null;
+  return isVerified(u)
+    ? { verified: true, message: u.email }
+    : { verified: false, message: `Confirm ${u.email} to publish briefs and apply to projects.` };
+}
+
 /** True when this person must confirm their email before a sensitive action. */
 export const blockedUntilVerified = (u: { emailVerifiedAt: Date | null }, env: Env = process.env) => verificationRequired(env) && !isVerified(u);
 
