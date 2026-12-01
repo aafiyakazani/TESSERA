@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar, CoverArt } from "@/components/CoverArt";
+import { EditFreelancerProfile } from "@/components/EditFreelancerProfile";
 import { SaveButton } from "@/components/SaveButton";
 import { StickerArt } from "@/components/StickerArt";
 import { db } from "@/lib/db";
@@ -48,7 +49,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
             <p className="mt-2 flex flex-wrap gap-2 text-sm">{f.currentStatus && <span className="chip chip-accent">{statusLabel(f.currentStatus)}</span>}{f.country && <span className="chip">{f.country}</span>}</p>
           )}
           <div className="mt-3 flex flex-wrap gap-2">
-            {isOwner && <Link href="/profile/edit" className="btn btn-primary !min-h-[36px] !px-3 !py-1.5 text-sm">Edit profile</Link>}
+            {isOwner && <EditFreelancerProfile activeRole={role} className="btn btn-primary !min-h-[36px] !px-3 !py-1.5 text-sm">Edit profile</EditFreelancerProfile>}
             {role === "client" && <SaveButton type="freelancer" id={f.id} initial={shortlisted > 0} />}
             {role === "client" && <Link href="/matches" className="btn btn-ghost !min-h-[36px] !px-3 !py-1.5 text-sm">Back to matches</Link>}
             {resumeId && <a href={`/api/files/${resumeId}`} className="btn btn-ghost !min-h-[36px] !px-3 !py-1.5 text-sm">Download resume</a>}
@@ -130,7 +131,11 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
         <h2 id="side" className="text-3xl">Sidequests</h2>
         <p className="mt-1 text-sm text-muted">Side projects and experiments built for the love of it.</p>
         {f.sidequests.length === 0 ? (
-          <p className="card mt-4 p-5 text-sm text-muted">{isOwner ? "No sidequests yet. Add one from Edit profile." : "No sidequests yet."}</p>
+          <p className="card mt-4 p-5 text-sm text-muted">
+            {isOwner
+              ? <>No sidequests yet. <EditFreelancerProfile activeRole={role} hash="#sidequests" className="text-accent-strong underline underline-offset-4">Add one</EditFreelancerProfile> from Edit profile.</>
+              : "No sidequests yet."}
+          </p>
         ) : (
           <ul className="mt-4 grid gap-4 md:grid-cols-2">
             {f.sidequests.map((q) => (

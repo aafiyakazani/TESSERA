@@ -213,7 +213,7 @@ export function FreelancerProfileForm({ initial, mode, skillSuggestions }: { ini
           {v.projects.length < 12 && <button type="button" className="btn btn-ghost" onClick={() => up("projects", [...v.projects, { title: "", description: "" }])}>+ Add a project</button>}
         </section>
 
-        <section className={section} aria-labelledby="s-side">
+        <section id="sidequests" className={`${section} scroll-mt-24`} aria-labelledby="s-side">
           <h2 id="s-side" className="text-2xl">Sidequests</h2>
           <p className="-mt-2 text-sm text-muted">Side projects, hackathons, open-source bits, experiments: the things you build for the love of it. They show clients how you learn and what you care about.</p>
           {errors.sidequests && <p role="alert" className="text-xs text-risk">{errors.sidequests}</p>}
