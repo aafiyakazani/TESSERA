@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "./globals.css";
 import { DemoBanner } from "@/components/DemoBanner";
 import { Header } from "@/components/Header";
@@ -33,8 +34,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main" className="mx-auto min-h-[70vh] max-w-6xl px-4 py-8 sm:px-6">
             {children}
           </main>
-          <footer className="border-t border-line py-6 text-center text-xs text-muted">
-            Profiles and projects marked “Sample” are fictional examples. · <a href="/terms" className="underline underline-offset-4">Terms and privacy</a>
+          <footer className="border-t border-line py-4 text-center text-xs text-muted">
+            Profiles and projects marked “Sample” are fictional examples. · <Link href="/terms" className="inline-flex min-h-[44px] min-w-[44px] items-center px-2 underline underline-offset-4">Terms and privacy</Link>
           </footer>
         </Providers>
       </body>
