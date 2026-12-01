@@ -59,7 +59,7 @@ export function MobileMenu({ links, user }: { links: { href: string; label: stri
       {open && (
         <>
           <div className="absolute inset-x-0 top-full h-[100dvh] bg-black/40" aria-hidden="true" onClick={() => setOpen(false)} />
-          <div id="mobile-menu" ref={panel} role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-x-0 top-full max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-b border-line bg-bg px-4 pb-5 pt-3 shadow-lg">
+          <div id="mobile-menu" ref={panel} role="dialog" aria-modal="true" aria-label="Menu" className="absolute inset-x-0 top-full max-h-[calc(100dvh-8.5rem)] overflow-y-auto border-b border-line bg-bg px-4 pb-5 pt-3 shadow-lg">
             {user && (
               <div className="flex items-center gap-3 border-b border-line pb-3">
                 <Avatar name={user.name} hue={user.hue} size={40} src={user.avatarUrl} />
