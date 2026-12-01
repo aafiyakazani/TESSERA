@@ -1,19 +1,14 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "./CoverArt";
-import { useToast } from "./Providers";
+import { useAccountActions } from "./useAccountActions";
 
 type R = "client" | "freelancer";
 
 export function AccountMenu({ name, role, roles, hue, avatarUrl }: { name: string; role: R; roles: R[]; hue: number; avatarUrl: string | null }) {
-  const other: R = role === "client" ? "freelancer" : "client";
-  const hasOther = roles.includes(other);
-  const router = useRouter();
-  const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { other, hasOther, busy, switchTo, signOut } = useAccountActions({ role, roles, onDone: () => setOpen(false) });
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -26,30 +21,6 @@ export function AccountMenu({ name, role, roles, hue, avatarUrl }: { name: strin
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open]);
-
-  async function switchTo(create: boolean) {
-    setBusy(true);
-    try {
-      const r = await fetch("/api/account/role", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: other, create }) });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.error ?? "Could not switch profiles.", "error"); setBusy(false); return; }
-      setOpen(false);
-      toast(create ? `Your ${other} profile is ready. Let's set it up.` : `Switched to your ${other} profile.`);
-      router.push(d.redirect ?? "/dashboard");
-      router.refresh();
-    } catch {
-      toast("Could not reach the server.", "error");
-    }
-    setBusy(false);
-  }
-
-  async function signOut() {
-    setBusy(true);
-    await fetch("/api/auth/logout", { method: "POST" });
-    setOpen(false);
-    router.push("/");
-    router.refresh();
-  }
 
   const item = "block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-sunken focus-visible:bg-sunken";
   return (

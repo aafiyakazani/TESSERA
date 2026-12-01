@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useSound } from "./Providers";
 
-export function HeaderControls() {
+export function HeaderControls({ roomy = false }: { roomy?: boolean }) {
   const { soundOn, toggleSound } = useSound();
   const [dark, setDark] = useState(false);
 
@@ -17,20 +17,23 @@ export function HeaderControls() {
     } catch {}
   }
 
+  // In the mobile menu the controls are bigger and always say what they do; in the header they are compact.
+  const btn = roomy ? "btn btn-ghost !min-h-[44px] !px-4 flex-1 justify-center" : "btn btn-ghost !min-h-[36px] !px-3 !py-1.5";
+  const label = roomy ? "text-sm" : "hidden text-xs sm:inline";
   return (
-    <div className="flex items-center gap-2">
-      <button type="button" onClick={toggleSound} aria-label={soundOn ? "Sound on, mute" : "Muted, turn sound on"} className="btn btn-ghost !min-h-[36px] !px-3 !py-1.5">
+    <div className={roomy ? "flex items-center gap-2" : "flex items-center gap-2"}>
+      <button type="button" onClick={toggleSound} aria-label={soundOn ? "Sound on, mute" : "Muted, turn sound on"} className={btn}>
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M2 6v4h3l4 3V3L5 6z" />
           {soundOn ? <path d="M11.5 5.5a3.5 3.5 0 010 5" /> : <path d="M11.5 6l3 4m0-4l-3 4" />}
         </svg>
-        <span className="hidden text-xs sm:inline">{soundOn ? "Sound on" : "Muted"}</span>
+        <span className={label}>{soundOn ? "Sound on" : "Muted"}</span>
       </button>
-      <button type="button" onClick={toggleTheme} aria-label={dark ? "Dark theme, switch to light" : "Light theme, switch to dark"} className="btn btn-ghost !min-h-[36px] !px-3 !py-1.5">
+      <button type="button" onClick={toggleTheme} aria-label={dark ? "Dark theme, switch to light" : "Light theme, switch to dark"} className={btn}>
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
           <path d="M13 9.5A5.5 5.5 0 116.5 3 4.5 4.5 0 0013 9.5z" />
         </svg>
-        <span className="hidden text-xs sm:inline">{dark ? "Dark" : "Light"}</span>
+        <span className={label}>{dark ? "Dark" : "Light"}</span>
       </button>
     </div>
   );

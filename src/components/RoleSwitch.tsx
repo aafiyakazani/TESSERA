@@ -6,7 +6,7 @@ import { useToast } from "./Providers";
 type R = "client" | "freelancer";
 
 /** Visible only to people who have both profiles. One click swaps the active profile. */
-export function RoleSwitch({ role }: { role: R }) {
+export function RoleSwitch({ role, roomy = false, onSwitched }: { role: R; roomy?: boolean; onSwitched?: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -18,7 +18,7 @@ export function RoleSwitch({ role }: { role: R }) {
       const r = await fetch("/api/account/role", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: next }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) toast(d.error ?? "Could not switch profiles.", "error");
-      else { toast(`Now viewing as ${next}.`); router.push("/dashboard"); router.refresh(); }
+      else { onSwitched?.(); toast(`Now viewing as ${next}.`); router.push("/dashboard"); router.refresh(); }
     } catch {
       toast("Could not reach the server.", "error");
     }
@@ -27,10 +27,10 @@ export function RoleSwitch({ role }: { role: R }) {
 
   const seg = (r: R, label: string) => (
     <button type="button" aria-pressed={role === r} disabled={busy} onClick={() => go(r)}
-      className={`min-h-[32px] rounded px-3 text-sm transition-colors ${role === r ? "bg-ink text-bg" : "text-muted hover:text-ink"}`}>{label}</button>
+      className={`${roomy ? "min-h-[44px] flex-1" : "min-h-[32px]"} rounded px-3 text-sm transition-colors ${role === r ? "bg-ink text-bg" : "text-muted hover:text-ink"}`}>{label}</button>
   );
   return (
-    <div role="group" aria-label="Switch profile" className="flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5">
+    <div role="group" aria-label="Switch profile" className={`flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5 ${roomy ? "w-full" : ""}`}>
       {seg("client", "Client")}{seg("freelancer", "Freelancer")}
     </div>
   );
