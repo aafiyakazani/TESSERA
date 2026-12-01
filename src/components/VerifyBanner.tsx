@@ -1,10 +1,12 @@
+import { unstable_rethrow } from "next/navigation";
 import { getUserOrNull } from "@/lib/session";
 import { blockedUntilVerified } from "@/lib/verification";
 import { ResendVerification } from "./ResendVerification";
 
 /** Site-wide reminder for people who have not confirmed their email yet. */
 export async function VerifyBanner() {
-  const user = await getUserOrNull();
+  let user: Awaited<ReturnType<typeof getUserOrNull>> = null;
+  try { user = await getUserOrNull(); } catch (e) { unstable_rethrow(e); return null; } // a banner is never worth failing the page for
   if (!user || !blockedUntilVerified(user)) return null;
   return (
     <div role="status" className="border-b border-warn/40 bg-warn/10">
