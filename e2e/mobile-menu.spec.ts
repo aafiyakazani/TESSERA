@@ -76,7 +76,7 @@ test.describe("phone (375 wide)", () => {
 
     // Tapping outside closes it
     await button.click();
-    await page.mouse.click(187, 780);
+    await page.mouse.click(187, 800); // the strip of backdrop left below the panel (the panel never fills the whole screen)
     await expect(page.getByRole("dialog", { name: "Menu" })).toHaveCount(0);
   });
 
