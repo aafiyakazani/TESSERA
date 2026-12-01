@@ -29,7 +29,7 @@ export function ThanksForm({ projectId, projectTitle, otherName, mine, theirs }:
       <header>
         <p className="label">Project complete</p>
         <h1 className="mt-1 text-5xl">Say thank you to {otherName.split(" ")[0]}</h1>
-        <p className="mt-2 text-muted">{projectTitle}. Leave a short note and one sticker. There are no star ratings; thank-yous appear on profiles.</p>
+        <p className="mt-2 text-muted">{projectTitle}. Leave a short note and one sticker. Tessera uses thank-you notes instead of star ratings. Thank-yous appear on profiles.</p>
       </header>
 
       <form onSubmit={submit} className="card space-y-5 p-5 sm:p-6">
